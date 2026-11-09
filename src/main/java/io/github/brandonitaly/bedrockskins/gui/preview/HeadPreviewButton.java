@@ -16,7 +16,7 @@ public final class HeadPreviewButton extends Button {
     *///?} else {
     protected void extractContents(GuiGraphicsExtractor headGraphics, int mouseX, int mouseY, float delta) {
     //?}
-        if (!isHoveredOrFocused()) return;
+        if (!isHovered() && !isFocused()) return;
         int x = getX(), y = getY();
         headGraphics.fill(x, y, x + 24, y + 1, 0xFFFFFFFF);
         headGraphics.fill(x, y + 23, x + 24, y + 24, 0xFFFFFFFF);
