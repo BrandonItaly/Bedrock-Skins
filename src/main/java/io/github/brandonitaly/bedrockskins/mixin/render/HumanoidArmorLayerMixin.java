@@ -11,7 +11,9 @@ import java.util.UUID;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
@@ -34,12 +36,14 @@ public abstract class HumanoidArmorLayerMixin<S extends HumanoidRenderState, M e
     @ModifyArg(method = "renderArmorPiece", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/entity/layers/EquipmentLayerRenderer;renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;II)V"), index = 2)
     private Model<?> bedrockSkins$fitArmor(Model<?> model) {
+        if (!(((RenderLayer<?, ?>) (Object) this).getParentModel() instanceof BedrockPlayerModel)) return model;
         if (!(model instanceof HumanoidModel<?> humanoid)) return model;
         return bedrockSkins$fittedModels.computeIfAbsent(model, ignored -> new FittedArmorModel<>(humanoid));
     }
 
     @Inject(method = "submit", at = @At("HEAD"), cancellable = true)
     private void bedrockSkins$hideArmor(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, S state, float yRot, float xRot, CallbackInfo ci) {
+        if (!(state instanceof AvatarRenderState)) return;
         SkinId skinId = AppearanceResolver.skinId(state);
         if (skinId == null) return;
 
@@ -51,6 +55,7 @@ public abstract class HumanoidArmorLayerMixin<S extends HumanoidRenderState, M e
 
     @Inject(method = "renderArmorPiece", at = @At("HEAD"), cancellable = true)
     private void bedrockSkins$applyPieceVisibility(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, ItemStack itemStack, EquipmentSlot slot, int lightCoords, S state, CallbackInfo ci) {
+        if (!(state instanceof AvatarRenderState)) return;
         UUID uuid = BedrockRenderStateStore.getUniqueId(state);
         SkinId skinId = AppearanceResolver.skinId(state);
         A armorModel = this.getArmorModel(state, slot);
@@ -102,6 +107,7 @@ public abstract class HumanoidArmorLayerMixin<S extends HumanoidRenderState, M e
 
     @Inject(method = "renderArmorPiece", at = @At("RETURN"))
     private void bedrockSkins$resetPieceVisibility(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, ItemStack itemStack, EquipmentSlot slot, int lightCoords, S state, CallbackInfo ci) {
+        if (!(state instanceof AvatarRenderState)) return;
         A armorModel = this.getArmorModel(state, slot);
         if (armorModel != null) {
             armorModel.head.visible = true;
