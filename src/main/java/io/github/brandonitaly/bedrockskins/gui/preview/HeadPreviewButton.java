@@ -11,7 +11,7 @@ public final class HeadPreviewButton extends Button {
     }
 
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*protected void extractContents(GuiGraphicsExtractor headGraphics) {
     *///?} else {
     protected void extractContents(GuiGraphicsExtractor headGraphics, int mouseX, int mouseY, float delta) {

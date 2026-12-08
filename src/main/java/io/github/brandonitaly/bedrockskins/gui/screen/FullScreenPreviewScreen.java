@@ -104,7 +104,7 @@ public final class FullScreenPreviewScreen extends Screen {
     }
 
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*public void extractRenderState(GuiGraphicsExtractor gui) {
         int mouseX = gui.mouseX();
         int mouseY = gui.mouseY();
@@ -124,7 +124,7 @@ public final class FullScreenPreviewScreen extends Screen {
                 horizontalMargin, 24, width - horizontalMargin, height - 34,
                 Math.max(80, Math.min(width, height)));
         }
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*super.extractRenderState(gui);
         *///?} else {
         super.extractRenderState(gui, mouseX, mouseY, delta);

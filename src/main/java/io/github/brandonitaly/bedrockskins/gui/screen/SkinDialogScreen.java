@@ -81,7 +81,7 @@ public abstract class SkinDialogScreen extends Screen {
     }
 
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*public void extractRenderState(GuiGraphicsExtractor gui) {
         int mouseX = gui.mouseX();
         int mouseY = gui.mouseY();
@@ -90,7 +90,7 @@ public abstract class SkinDialogScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
     //?}
         if (this.parent != null) {
-            //? if >=26.4-snapshot-5 {
+            //? if >=26.4 {
             /*gui.extractWithoutMouse(() -> this.parent.extractRenderState(gui));
             *///?} else {
             this.parent.extractRenderState(gui, Integer.MIN_VALUE, Integer.MIN_VALUE, delta);
@@ -101,7 +101,7 @@ public abstract class SkinDialogScreen extends Screen {
 
         GuiUtils.drawPanelChrome(gui, popupX(), popupY(), popupWidth, popupHeight, this.title, this.font);
 
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*super.extractRenderState(gui);
         *///?} else {
         super.extractRenderState(gui, mouseX, mouseY, delta);

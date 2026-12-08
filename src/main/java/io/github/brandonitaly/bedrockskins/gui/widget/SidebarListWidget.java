@@ -44,7 +44,7 @@ public class SidebarListWidget extends PanelListWidget<SidebarListWidget.Sidebar
         }
 
         @Override
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
             int mouseX = graphics.mouseX();
             int mouseY = graphics.mouseY();

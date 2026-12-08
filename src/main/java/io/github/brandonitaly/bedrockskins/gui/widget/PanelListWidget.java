@@ -44,7 +44,7 @@ abstract class PanelListWidget<E extends ObjectSelectionList.Entry<E>> extends O
     }
 
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*protected void extractScrollbar(GuiGraphicsExtractor graphics) {
         int mouseX = graphics.mouseX();
         int mouseY = graphics.mouseY();

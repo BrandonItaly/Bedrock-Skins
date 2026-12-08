@@ -2,7 +2,7 @@ package io.github.brandonitaly.bedrockskins.mixin.gui;
 
 import io.github.brandonitaly.bedrockskins.client.persistence.BedrockSkinsConfig;
 import io.github.brandonitaly.bedrockskins.gui.preview.PaperDollWidget;
-//? if >=26.4-snapshot-5 {
+//? if >=26.4 {
 /*import io.github.brandonitaly.bedrockskins.gui.WidgetVisibility;
 *///?}
 import io.github.brandonitaly.bedrockskins.gui.screen.SkinSelectionScreen;
@@ -42,7 +42,7 @@ public abstract class TitleScreenMixin extends Screen {
         if (!BedrockSkinsConfig.isShowPaperDollOnMainMenu()) {
             List<AbstractWidget> iconButtons = new ArrayList<>();
             int topPos = this.height / 4 + 48 + 24;
-            //? if >=26.4-snapshot-5 {
+            //? if >=26.4 {
             /*int iconRowY = Integer.MIN_VALUE;
             for (var listener : this.children()) {
                 if (!(listener instanceof SpriteIconButton widget) || !WidgetVisibility.isVisible(widget)

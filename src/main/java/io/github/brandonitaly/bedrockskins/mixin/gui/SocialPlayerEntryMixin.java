@@ -1,5 +1,7 @@
 package io.github.brandonitaly.bedrockskins.mixin.gui;
 
+import org.spongepowered.asm.mixin.Mixin;
+//? if <26.4 {
 import io.github.brandonitaly.bedrockskins.gui.screen.FullScreenPreviewScreen;
 import io.github.brandonitaly.bedrockskins.gui.preview.HeadPreviewButton;
 import java.util.ArrayList;
@@ -12,16 +14,23 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.client.gui.screens.social.PlayerEntry;
 import net.minecraft.network.chat.Component;
-import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+//?} else {
+/*import org.spongepowered.asm.mixin.Pseudo;*/
+//?}
 
+//? if <26.4 {
 @Mixin(PlayerEntry.class)
+//?} else {
+/*@Pseudo
+@Mixin(targets = "net.minecraft.client.gui.screens.social.PlayerEntry", remap = false)
+*///?}
 public abstract class SocialPlayerEntryMixin {
-    //? if <26.4-snapshot-5 {
+    //? if <26.4 {
     @Unique private Button bedrockskins$previewButton;
 
     @Unique

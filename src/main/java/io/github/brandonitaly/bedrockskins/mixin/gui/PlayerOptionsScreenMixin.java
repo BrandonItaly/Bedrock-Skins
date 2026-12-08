@@ -2,7 +2,7 @@ package io.github.brandonitaly.bedrockskins.mixin.gui;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
-//? if >=26.4-snapshot-5 {
+//? if >=26.4 {
 /*import io.github.brandonitaly.bedrockskins.client.appearance.skin.SkinManager;
 import io.github.brandonitaly.bedrockskins.client.render.state.BedrockRenderStateStore;
 import io.github.brandonitaly.bedrockskins.pack.loader.SkinPackLoader;
@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "net.minecraft.client.gui.screens.social.PlayerOptionsScreen")
 public abstract class PlayerOptionsScreenMixin {
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*@Shadow @Final protected UUID playerId;
     @Shadow @Final private AvatarRenderState playerRenderState;
 

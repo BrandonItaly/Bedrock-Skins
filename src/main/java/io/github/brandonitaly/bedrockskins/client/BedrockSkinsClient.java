@@ -9,6 +9,7 @@ import io.github.brandonitaly.bedrockskins.client.appearance.skin.SkinManager;
 import io.github.brandonitaly.bedrockskins.client.persistence.StateManager;
 import io.github.brandonitaly.bedrockskins.client.persistence.BedrockSkinsConfig;
 import io.github.brandonitaly.bedrockskins.client.render.model.BedrockModelManager;
+import io.github.brandonitaly.bedrockskins.client.render.texture.SkinTexture;
 import io.github.brandonitaly.bedrockskins.gui.screen.SkinSelectionScreen;
 import io.github.brandonitaly.bedrockskins.gui.screen.EmoteWheelScreen;
 //? if legacy4j {
@@ -29,8 +30,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+//? if >=26.4 {
+/*import net.fabricmc.fabric.api.resource.v1.ResourceLoader;*/
+//?} else {
 import net.fabricmc.fabric.api.resource.IdentifiableResourceReloadListener;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+//?}
 //?} else if neoforge {
 /*import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.bus.api.IEventBus;
@@ -40,6 +45,7 @@ import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
 import net.neoforged.neoforge.client.resources.VanillaClientListeners;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.GameShuttingDownEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;*/
 //?}
@@ -108,14 +114,17 @@ public class BedrockSkinsClient /*? if fabric {*/ implements ClientModInitialize
         //?}
 
         ClientTickEvents.END_CLIENT_TICK.register(BedrockSkinsClient::handleTick);
+        //? if >=26.4 {
+        /*ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(
+            Identifier.fromNamespaceAndPath("bedrockskins", "reloader"),
+            (ResourceManagerReloadListener) manager -> reloadResources(Minecraft.getInstance()));
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> SkinTexture.releaseAll(client.getTextureManager()));
+        *///?} else {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             reloadResources(client);
             ResourceManagerHelper.get(PackType.CLIENT_RESOURCES).registerReloadListener(new Reloader());
         });
-        //? if >=26.4-snapshot-5 {
-        /*ClientLifecycleEvents.CLIENT_STOPPING.register(client ->
-            io.github.brandonitaly.bedrockskins.client.render.texture.SkinTexture.releaseAll(client.getTextureManager()));
-        *///?}
+        //?}
         
         ClientPlayConnectionEvents.JOIN.register((h, s, client) -> queueSavedAppearanceSync());
         ClientPlayConnectionEvents.DISCONNECT.register((h, client) -> client.execute(() -> {
@@ -128,12 +137,14 @@ public class BedrockSkinsClient /*? if fabric {*/ implements ClientModInitialize
         ClientPlayNetworking.registerGlobalReceiver(BedrockSkinsNetworking.EmoteUpdatePayload.ID, (payload, context) -> context.client().execute(() -> handleEmoteUpdate(payload)));
     }
 
+    //? if <26.4 {
     private static final class Reloader implements IdentifiableResourceReloadListener, ResourceManagerReloadListener {
         @Override public Identifier getFabricId() { return Identifier.fromNamespaceAndPath("bedrockskins", "reloader"); }
         @Override public void onResourceManagerReload(ResourceManager manager) {
             BedrockSkinsClient.reloadResources(Minecraft.getInstance());
         }
     }
+    //?}
 //?} else if neoforge {
 /*
     public static void init(IEventBus modBus, ModContainer modContainer) {
@@ -174,6 +185,9 @@ public class BedrockSkinsClient /*? if fabric {*/ implements ClientModInitialize
     public static class GameEvents {
         @SubscribeEvent public static void onClientTick(ClientTickEvent.Post event) { handleTick(Minecraft.getInstance()); }
         @SubscribeEvent public static void onJoin(ClientPlayerNetworkEvent.LoggingIn event) { queueSavedAppearanceSync(); }
+        @SubscribeEvent public static void onShutdown(GameShuttingDownEvent event) {
+            SkinTexture.releaseAll(Minecraft.getInstance().getTextureManager());
+        }
         @SubscribeEvent public static void onLogOut(ClientPlayerNetworkEvent.LoggingOut event) {
             pendingJoinSyncTicks = -1;
             Minecraft.getInstance().execute(BedrockSkinsClient::clearAllRemoteSkins);

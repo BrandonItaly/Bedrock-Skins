@@ -138,7 +138,7 @@ public class SkinSelectionScreen extends Screen {
         }
         previewPanel.init(rPreview.x, rPreview.y, rPreview.w, rPreview.h, this, this::addRenderableWidget);
         
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*var tabBuilder = MenuTabBar.builder(tabManager, width);
         for (AppearanceTab tab : AppearanceTab.values()) {
             tabBuilder.addTab(tab.title(), new AppearanceGridTab(tab));
@@ -571,7 +571,7 @@ public class SkinSelectionScreen extends Screen {
         }
     }
 
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*public void extractRenderState(GuiGraphicsExtractor gui) {
         int mouseX = gui.mouseX();
         int mouseY = gui.mouseY();
@@ -635,7 +635,7 @@ public class SkinSelectionScreen extends Screen {
                 rPreview.y + Math.max(0, (GuiUtils.PANEL_HEADER_HEIGHT - font.lineHeight) / 2),
                 0xFFFFFFFF);
         }
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*super.extractRenderState(gui);
         *///?} else {
         super.extractRenderState(gui, mouseX, mouseY, delta);
@@ -777,7 +777,7 @@ public class SkinSelectionScreen extends Screen {
         private final AppearanceTab tab;
 
         AppearanceGridTab(AppearanceTab tab) {
-            //? if <26.4-snapshot-5 {
+            //? if <26.4 {
             super(tab.title());
             //?}
             this.tab = tab;

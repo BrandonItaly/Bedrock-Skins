@@ -14,12 +14,11 @@ plugins {
 
 stonecutter {
     create(rootProject) {
-        for (minecraft in listOf("1.21.11", "26.1", "26.2", "26.3")) {
+        for (minecraft in listOf("1.21.11", "26.1", "26.2", "26.3", "26.4")) {
             for (loader in listOf("fabric", "neoforge")) {
                 version("$minecraft-$loader", minecraft)
             }
         }
-        version("26.4-snapshot-7-fabric", "26.4-snapshot-7")
         vcsVersion = "26.1-fabric"
     }
 }

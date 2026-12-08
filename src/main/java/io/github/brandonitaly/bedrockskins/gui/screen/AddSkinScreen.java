@@ -114,7 +114,7 @@ public class AddSkinScreen extends SkinDialogScreen {
     }
 
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor gui) {
         int mouseX = gui.mouseX();
         int mouseY = gui.mouseY();
@@ -122,7 +122,7 @@ public class AddSkinScreen extends SkinDialogScreen {
     *///?} else {
     public void extractRenderState(net.minecraft.client.gui.GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
     //?}
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*super.extractRenderState(gui);
         *///?} else {
         super.extractRenderState(gui, mouseX, mouseY, delta);

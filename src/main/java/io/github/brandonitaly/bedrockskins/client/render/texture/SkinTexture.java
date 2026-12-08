@@ -5,8 +5,9 @@ import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import java.util.function.Supplier;
 
-//? if >=26.4-snapshot-5 {
+//? if >=26.4 {
 /*import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.TextureResources;
 import java.util.HashMap;
 import java.util.Map;*/
@@ -15,7 +16,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 //?}
 
 public final class SkinTexture implements AutoCloseable {
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*private static final Map<Identifier, SkinTexture> REGISTERED = new HashMap<>();
     private final Supplier<String> name;
     private NativeImage pixels;
@@ -27,7 +28,7 @@ public final class SkinTexture implements AutoCloseable {
     //?}
 
     public SkinTexture(Supplier<String> name, NativeImage pixels) {
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*this.name = name;
         this.pixels = pixels;*/
         //?} else {
@@ -36,7 +37,7 @@ public final class SkinTexture implements AutoCloseable {
     }
 
     public NativeImage getPixels() {
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*if (resources != null && resources.texture().isClosed()) close();
         return pixels;*/
         //?} else {
@@ -45,7 +46,7 @@ public final class SkinTexture implements AutoCloseable {
     }
 
     public void upload() {
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*if (getPixels() == null) return;
         if (resources == null) resources = TextureResources.from2dImage(name, pixels);
         else pixels.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), resources.texture());*/
@@ -55,10 +56,10 @@ public final class SkinTexture implements AutoCloseable {
     }
 
     public void register(TextureManager manager, Identifier id) {
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*upload();
         if (pixels == null) throw new IllegalStateException("Cannot register a closed skin texture");
-        manager.register(id, resources);
+        manager.registerProvider(id, new ExternalTextureProvider(resources));
         this.manager = manager;
         registeredId = id;
         SkinTexture previous = REGISTERED.put(id, this);
@@ -69,7 +70,7 @@ public final class SkinTexture implements AutoCloseable {
     }
 
     public static NativeImage pixels(TextureManager manager, Identifier id) {
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*SkinTexture texture = REGISTERED.get(id);
         return texture == null ? null : texture.getPixels();*/
         //?} else {
@@ -79,21 +80,21 @@ public final class SkinTexture implements AutoCloseable {
 
     public static void release(TextureManager manager, Identifier id) {
         manager.release(id);
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*SkinTexture texture = REGISTERED.remove(id);
         if (texture != null) texture.close();*/
         //?}
     }
 
     public static void releaseAll(TextureManager manager) {
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*for (Identifier id : java.util.List.copyOf(REGISTERED.keySet())) release(manager, id);*/
         //?}
     }
 
     @Override
     public void close() {
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*if (registeredId != null && REGISTERED.remove(registeredId, this)) manager.release(registeredId);
         if (resources != null) {
             if (!resources.texture().isClosed()) resources.texture().close();

@@ -267,7 +267,7 @@ public class ImportSkinChoiceScreen extends SkinDialogScreen {
     }
 
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*public void extractRenderState(GuiGraphicsExtractor gui) {
         int mouseX = gui.mouseX();
         int mouseY = gui.mouseY();
@@ -275,7 +275,7 @@ public class ImportSkinChoiceScreen extends SkinDialogScreen {
     *///?} else {
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
     //?}
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*super.extractRenderState(gui);
         *///?} else {
         super.extractRenderState(gui, mouseX, mouseY, delta);

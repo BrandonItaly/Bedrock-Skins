@@ -234,7 +234,8 @@ public final class GuiUtils {
 
     public static void playButtonClickSound() {
         try {
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(
+                    SoundEvents.UI_BUTTON_CLICK /*? if <26.4 {*/, 1.0F/*?}*/));
         } catch (Exception ignored) {}
     }
 

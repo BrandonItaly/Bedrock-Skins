@@ -124,7 +124,7 @@ public class PaperDollWidget extends AbstractWidget {
 
     //~ if >=26.1 'renderWidget' -> 'extractWidgetRenderState' {
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*protected void extractWidgetRenderState(GuiGraphicsExtractor guiGraphics) {
         int mouseX = guiGraphics.mouseX();
         int mouseY = guiGraphics.mouseY();
@@ -176,7 +176,7 @@ public class PaperDollWidget extends AbstractWidget {
         this.openSkinButton.setX(left + (PREVIEW_W - BTN_SIZE) / 2);
         this.openSkinButton.setY((int) Math.round(getModelFeet(top) + SPACER));
         //~ if >=26.1 'render' -> 'extractRenderState' {
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*this.openSkinButton.extractRenderState(guiGraphics);
         *///?} else {
         this.openSkinButton.extractRenderState(guiGraphics, mouseX, mouseY, delta);

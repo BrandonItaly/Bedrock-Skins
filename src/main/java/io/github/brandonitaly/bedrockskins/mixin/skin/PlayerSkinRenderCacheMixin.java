@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(PlayerSkinRenderCache.class)
 public abstract class PlayerSkinRenderCacheMixin {
 
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*@Inject(method = "getOrDefault", at = @At("RETURN"), cancellable = true)
     private void bedrockskins$overridePlayerFace(ResolvableProfile profile,
             CallbackInfoReturnable<PlayerSkinRenderCache.RenderInfo> cir) {

@@ -66,7 +66,7 @@ public final class EmoteWheelScreen extends Screen {
     }
 
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*public void extractRenderState(GuiGraphicsExtractor gui) {
         int mouseX = gui.mouseX();
         int mouseY = gui.mouseY();
@@ -139,7 +139,7 @@ public final class EmoteWheelScreen extends Screen {
             gui.centeredText(font, footer, width / 2, wheelY + WHEEL_HEIGHT + 5, 0xFFFFFFFF);
         }
 
-        //? if >=26.4-snapshot-5 {
+        //? if >=26.4 {
         /*super.extractRenderState(gui);
         *///?} else {
         super.extractRenderState(gui, mouseX, mouseY, delta);

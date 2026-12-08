@@ -1,1 +1,1 @@
-- Fixed Fresh Animations armor animations being overridden by Bedrock armor fitting ([#29](https://github.com/BrandonItaly/Bedrock-Skins/issues/29)).
+- Added support for 26.4.

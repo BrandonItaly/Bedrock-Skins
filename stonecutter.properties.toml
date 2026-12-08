@@ -65,13 +65,6 @@ factory_api_compile_mc="26.1.2"
 legacy4j_version="1.9.1"
 legacy4j_compile_mc="26.1.2"
 
-["26.4-snapshot-7-fabric"]
-loom.platform="fabric"
-fabric_loader_version="0.20.1"
-fabric_api_version="0.165.4+26.4"
-mc_version_range="26.4-snapshot-7"
-stage="BETA"
-
 ["26.3-neoforge"]
 loom.platform="neoforge"
 neoforge_version="26.3.0.40-beta"
@@ -80,3 +73,14 @@ factory_api_version="2.2.9"
 factory_api_compile_mc="26.1.2"
 legacy4j_version="1.9.1"
 legacy4j_compile_mc="26.1.2"
+
+["26.4-fabric"]
+loom.platform="fabric"
+fabric_loader_version="0.20.1"
+fabric_api_version="0.169.2+26.4"
+mc_version_range="26.4"
+
+["26.4-neoforge"]
+loom.platform="neoforge"
+neoforge_version="26.4.0.0-beta"
+mc_version_range="26.4"

@@ -47,7 +47,7 @@ public final class ColorPaletteWidget extends AbstractWidget {
 
     //~ if >=26.1 'renderWidget' -> 'extractWidgetRenderState' {
     @Override
-    //? if >=26.4-snapshot-5 {
+    //? if >=26.4 {
     /*protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
         int mouseX = graphics.mouseX();
         int mouseY = graphics.mouseY();
