@@ -54,7 +54,7 @@ public class SkinPreviewPanel {
     private int x, y, width, height;
     private FavoriteHeartButton favoriteButton;
     private Button selectButton;
-    private Button replayEmoteButton;
+    private Button secondaryActionButton;
     private SpriteIconButton previewButton;
     private SpriteIconButton uploadSkinButton;
     private SpriteIconButton deleteSkinButton;
@@ -67,6 +67,7 @@ public class SkinPreviewPanel {
     private LoadedSkin selectedSkin;
     private boolean skinSelectedFromGrid;
     private MinecraftCape selectedCape;
+    private boolean previewElytra;
     private LoadedCosmetic selectedCosmetic;
     private LoadedEmote selectedEmote;
     private SkinId currentSkinId;
@@ -139,10 +140,17 @@ public class SkinPreviewPanel {
         selectButton = Button.builder(Component.translatable("bedrockskins.button.equip"), b -> applySkin()).bounds(0, 0, 10, 20).build();
         widgetAdder.accept(selectButton);
 
-        replayEmoteButton = Button.builder(Component.translatable("bedrockskins.button.play_again"),
-            b -> replaySelectedEmote()).bounds(0, 0, 10, 20).build();
-        WidgetVisibility.setVisible(replayEmoteButton, false);
-        widgetAdder.accept(replayEmoteButton);
+        secondaryActionButton = Button.builder(Component.translatable("bedrockskins.button.play_again"), b -> {
+            if (activeTab() == AppearanceTab.CAPES) {
+                previewElytra = !previewElytra;
+                if (previewElytra) rotationX = -220.0F / 3.0F;
+                updateFavoriteButton();
+            } else {
+                replaySelectedEmote();
+            }
+        }).bounds(0, 0, 10, 20).build();
+        WidgetVisibility.setVisible(secondaryActionButton, false);
+        widgetAdder.accept(secondaryActionButton);
 
         favoriteButton = new FavoriteHeartButton(20, BedrockSkinsSprites.HEART_CONTAINER, BedrockSkinsSprites.HEART_FULL, b -> toggleFavorite());
         widgetAdder.accept(favoriteButton.getButton());
@@ -183,13 +191,17 @@ public class SkinPreviewPanel {
         int actionY = infoPanelY + INFO_PANEL_HEIGHT - btnH - 8;
         int floatingY = infoPanelY - btnH - FLOATING_CONTROL_GAP;
 
+        AppearanceTab tab = activeTab();
+        boolean splitActions = tab == AppearanceTab.EMOTES || tab == AppearanceTab.CAPES;
+        int gap = 4;
+        int primaryWidth = splitActions ? Math.max(10, (actionW - gap) / 2) : actionW;
         if (selectButton != null) {
-            selectButton.setX(actionX); selectButton.setY(actionY); selectButton.setWidth(actionW);
+            selectButton.setX(actionX); selectButton.setY(actionY); selectButton.setWidth(primaryWidth);
         }
-        if (replayEmoteButton != null) {
-            replayEmoteButton.setX(actionX);
-            replayEmoteButton.setY(actionY);
-            replayEmoteButton.setWidth(actionW);
+        if (secondaryActionButton != null && splitActions) {
+            secondaryActionButton.setX(actionX + primaryWidth + gap);
+            secondaryActionButton.setY(actionY);
+            secondaryActionButton.setWidth(Math.max(10, actionW - primaryWidth - gap));
         }
         if (favoriteButton != null) {
             favoriteButton.getButton().setX(x); favoriteButton.getButton().setY(floatingY);
@@ -225,7 +237,7 @@ public class SkinPreviewPanel {
     private void openFullScreenPreview() {
         if (parentScreen == null) return;
         minecraft.gui.setScreen(new FullScreenPreviewScreen(parentScreen, selectedSkin,
-            selectedCosmetic, selectedCape, selectedEmote, rotationX));
+            selectedCosmetic, selectedCape, selectedEmote, rotationX, activeTab() == AppearanceTab.CAPES && previewElytra));
     }
 
     /** Rebuilds the transient preview entity after a child screen has removed this screen. */
@@ -303,7 +315,7 @@ public class SkinPreviewPanel {
             } else {
                 dummyPlayer.setForcedCape(null);
             }
-            rotationX = 0.0F;
+            rotationX = previewElytra ? -220.0F / 3.0F : 0.0F;
         } else {
             dummyPlayer.setForcedCape(selectedCape.textureIdentifier);
             rotationX = -220.0F / 3.0F;
@@ -587,6 +599,11 @@ public class SkinPreviewPanel {
         }
         if (activeTab == AppearanceTab.CAPES) {
             if (selectButton != null) selectButton.active = selectedCape != null;
+            if (secondaryActionButton != null) {
+                secondaryActionButton.active = true;
+                secondaryActionButton.setMessage(Component.translatable(previewElytra
+                    ? "bedrockskins.button.show_cape" : "bedrockskins.button.show_elytra"));
+            }
             return;
         }
         if (activeTab == AppearanceTab.EMOTES) {
@@ -594,7 +611,10 @@ public class SkinPreviewPanel {
                 selectButton.active = selectedEmote != null;
                 selectButton.setMessage(Component.translatable("bedrockskins.button.equip"));
             }
-            if (replayEmoteButton != null) replayEmoteButton.active = selectedEmote != null;
+            if (secondaryActionButton != null) {
+                secondaryActionButton.active = selectedEmote != null;
+                secondaryActionButton.setMessage(Component.translatable("bedrockskins.button.play_again"));
+            }
             return;
         }
 
@@ -628,6 +648,7 @@ public class SkinPreviewPanel {
         int rotateH = (int)Math.ceil(rotateW * (7.0f / 45.0f));
 
         if (dummyPlayer != null) {
+            dummyPlayer.setPreviewElytra(activeTab == AppearanceTab.CAPES && previewElytra);
             if (currentSkinId == null && (selectedSkin == null || MinecraftAccountSkin.is(selectedSkin))) {
                 applyAutoSelectedSkinBehavior();
             }
@@ -753,22 +774,12 @@ public class SkinPreviewPanel {
     public void updateButtonsForTab(AppearanceTab tabIndex) {
         reposition(x, y, width, height);
         this.rotationX = tabIndex == AppearanceTab.CAPES ? -220.0F / 3.0F : 0.0F;
-        if (replayEmoteButton != null) WidgetVisibility.setVisible(replayEmoteButton, tabIndex == AppearanceTab.EMOTES);
+        if (secondaryActionButton != null) {
+            WidgetVisibility.setVisible(secondaryActionButton, tabIndex == AppearanceTab.EMOTES || tabIndex == AppearanceTab.CAPES);
+        }
         if (favoriteButton != null) WidgetVisibility.setVisible(favoriteButton.getButton(), tabIndex == AppearanceTab.SKINS);
         if (selectButton != null) {
             selectButton.setMessage(Component.translatable("bedrockskins.button.equip"));
-            if (tabIndex == AppearanceTab.EMOTES) {
-                int gap = 4;
-                int actionX = x + 8;
-                int actionWidth = Math.max(10, width - 16);
-                int halfWidth = Math.max(10, (actionWidth - gap) / 2);
-                selectButton.setX(actionX);
-                selectButton.setWidth(halfWidth);
-                if (replayEmoteButton != null) {
-                    replayEmoteButton.setX(actionX + halfWidth + gap);
-                    replayEmoteButton.setWidth(Math.max(10, actionWidth - halfWidth - gap));
-                }
-            }
         }
         updateFavoriteButton();
     }

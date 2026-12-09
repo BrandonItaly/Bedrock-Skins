@@ -18,6 +18,7 @@ public final class PreviewPlayer implements AutoCloseable {
 
     private final UUID uuid = UUID.randomUUID();
     private boolean showNameTag = false;
+    private boolean previewElytra;
     private final Component displayName;
     private ClientAsset.Texture forcedCapeTexture = null;
     private boolean hasForcedCapeOverride = false;
@@ -43,6 +44,14 @@ public final class PreviewPlayer implements AutoCloseable {
 
     public void setShowNameTag(boolean showNameTag) {
         this.showNameTag = showNameTag;
+    }
+
+    public boolean isPreviewingElytra() {
+        return previewElytra;
+    }
+
+    public void setPreviewElytra(boolean previewElytra) {
+        this.previewElytra = previewElytra;
     }
 
     // Sets a cape to be forced on the player preview
@@ -110,12 +119,16 @@ public final class PreviewPlayer implements AutoCloseable {
             ? forcedModel
             : original.model();
 
+        ClientAsset.Texture finalElytra = previewElytra && hasForcedCapeOverride
+            ? SkinManager.resolveCapeElytra(finalCape, original.elytra()) : original.elytra();
+
         // Only allocate a new PlayerSkin if something actually changed.
-        if (finalBody == original.body() && finalCape == original.cape() && finalModel == original.model()) {
+        if (finalBody == original.body() && finalCape == original.cape()
+                && finalElytra == original.elytra() && finalModel == original.model()) {
             return original;
         }
 
-        return new PlayerSkin(finalBody, finalCape, original.elytra(), finalModel, original.secure());
+        return new PlayerSkin(finalBody, finalCape, finalElytra, finalModel, original.secure());
     }
 
     @Override

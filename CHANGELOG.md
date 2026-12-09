@@ -1,1 +1,2 @@
 - Added support for 26.4.
+- Added a **Show Elytra** toggle to the Capes tab.

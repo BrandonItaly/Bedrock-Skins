@@ -103,13 +103,7 @@ public final class SkinManager {
                 elytra = null;
             } else {
                 cape = new ClientAsset.ResourceTexture(resolvedCape, resolvedCape);
-                boolean isMojangCape = resolvedCape.getNamespace().equals("bedrockskins")
-                    && resolvedCape.getPath().startsWith("capes/mojang/");
-                elytra = isMojangCape
-                    ? cape
-                    : (original.elytra() != null
-                        ? original.elytra()
-                        : new ClientAsset.ResourceTexture(VANILLA_ELYTRA, VANILLA_ELYTRA));
+                elytra = resolveCapeElytra(cape, original.elytra());
             }
             modified = true;
         }
@@ -120,6 +114,13 @@ public final class SkinManager {
                 : net.minecraft.world.entity.player.PlayerModelType.WIDE)
             : original.model();
         return modified ? new PlayerSkin(body, cape, elytra, model, original.secure()) : original;
+    }
+
+    public static ClientAsset.Texture resolveCapeElytra(ClientAsset.Texture cape, ClientAsset.Texture originalElytra) {
+        if (cape == null) return null;
+        Identifier path = cape.texturePath();
+        if (path.getNamespace().equals("bedrockskins") && path.getPath().startsWith("capes/mojang/")) return cape;
+        return originalElytra != null ? originalElytra : new ClientAsset.ResourceTexture(VANILLA_ELYTRA, VANILLA_ELYTRA);
     }
 
     public static SkinId getLocalCapeOverride() {

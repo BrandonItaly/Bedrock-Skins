@@ -21,6 +21,16 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+//? if >=26.4 {
+/*import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.equipment.Equippable;*/
+//?}
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -30,6 +40,26 @@ public final class GuiUtils {
     private static final float COSMETIC_PREVIEW_SCALE = 0.7F;
     
     private GuiUtils() {}
+
+    private static class ElytraPreview {
+        // The wardrobe can open before a world binds the registered item's components.
+        //? if >=26.4 {
+        /*private static final ItemStack STACK = new ItemStack(Holder.direct(Items.ELYTRA,
+            DataComponentMap.builder()
+                .set(DataComponents.EQUIPPABLE, Equippable.builder(EquipmentSlot.CHEST)
+                    .setAsset(EquipmentAssets.ELYTRA).build())
+                .build()));*/
+        //?} else {
+        private static final ItemStack STACK = new ItemStack(Items.ELYTRA);
+        //?}
+
+        private static void apply(AvatarRenderState state) {
+            state.chestEquipment = STACK;
+            // Match Minecraft's standing Elytra pose.
+            state.elytraRotX = (float) Math.toRadians(15);
+            state.elytraRotZ = (float) Math.toRadians(-15);
+        }
+    }
 
     public static void setupAvatarRenderState(AvatarRenderState state, PreviewPlayer preview,
                                               float yaw, boolean crouch, float attackTime) {
@@ -62,7 +92,8 @@ public final class GuiUtils {
         state.showRightSleeve = options.isModelPartEnabled(PlayerModelPart.RIGHT_SLEEVE);
         state.showLeftPants = options.isModelPartEnabled(PlayerModelPart.LEFT_PANTS_LEG);
         state.showRightPants = options.isModelPartEnabled(PlayerModelPart.RIGHT_PANTS_LEG);
-        state.showCape = options.isModelPartEnabled(PlayerModelPart.CAPE);
+        state.showCape = !preview.isPreviewingElytra() && options.isModelPartEnabled(PlayerModelPart.CAPE);
+        if (preview.isPreviewingElytra()) ElytraPreview.apply(state);
         state.isCrouching = crouch;
         state.skin = preview.getSkin(minecraft);
     }

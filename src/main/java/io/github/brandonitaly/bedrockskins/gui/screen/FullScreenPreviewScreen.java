@@ -30,6 +30,7 @@ public final class FullScreenPreviewScreen extends Screen {
     private final LoadedCosmetic selectedCosmetic;
     private final MinecraftCape selectedCape;
     private final LoadedEmote selectedEmote;
+    private final boolean previewElytra;
     private PreviewPlayer previewPlayer;
     private float rotation;
     private int lastMouseX;
@@ -40,7 +41,7 @@ public final class FullScreenPreviewScreen extends Screen {
 
     public FullScreenPreviewScreen(Screen parent, UUID playerId, String playerName,
                                    Supplier<PlayerSkin> skinGetter) {
-        this(parent, null, null, null, null, 0);
+        this(parent, null, null, null, null, 0, false);
         targetId = playerId;
         targetName = playerName;
         targetSkin = skinGetter;
@@ -48,13 +49,14 @@ public final class FullScreenPreviewScreen extends Screen {
 
     public FullScreenPreviewScreen(Screen parent, LoadedSkin selectedSkin,
                                    LoadedCosmetic selectedCosmetic, MinecraftCape selectedCape,
-                                   LoadedEmote selectedEmote, float rotation) {
+                                   LoadedEmote selectedEmote, float rotation, boolean previewElytra) {
         super(Component.translatable("bedrockskins.gui.preview"));
         this.parent = parent;
         this.selectedSkin = selectedSkin;
         this.selectedCosmetic = selectedCosmetic;
         this.selectedCape = selectedCape;
         this.selectedEmote = selectedEmote;
+        this.previewElytra = previewElytra;
         this.rotation = rotation;
     }
 
@@ -95,8 +97,15 @@ public final class FullScreenPreviewScreen extends Screen {
         else PersonaManager.setPreviewFromLocal(previewPlayer.getUuid());
 
         if (selectedCape != null) {
-            previewPlayer.setForcedCape("none".equals(selectedCape.id) ? null : selectedCape.textureIdentifier);
+            boolean noCape = "none".equals(selectedCape.id);
+            if (noCape && parent instanceof SkinSelectionScreen selectionScreen
+                    && "skinpack".equals(selectionScreen.getSelectedCapesCategory())) {
+                previewPlayer.clearForcedCape();
+            } else {
+                previewPlayer.setForcedCape(noCape ? null : selectedCape.textureIdentifier);
+            }
         }
+        previewPlayer.setPreviewElytra(previewElytra);
 
         if (selectedEmote != null) EmoteManager.play(previewPlayer.getUuid(), selectedEmote);
         else if (selectedCosmetic != null) EmoteManager.playDressingRoom(previewPlayer.getUuid(), selectedCosmetic.type);
