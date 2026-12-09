@@ -11,7 +11,6 @@ import io.github.brandonitaly.bedrockskins.gui.preview.BedrockSessionSkin;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.PlayerSkin;
 
-import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -36,8 +35,7 @@ public final class AccountProfileRefresh {
         UUID id = minecraft.getUser().getProfileId();
         String name = minecraft.getUser().getName();
         long requestRevision = ++revision;
-        HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.minecraftservices.com/minecraft/profile"))
-            .header("Authorization", "Bearer " + token).GET().build();
+        HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile", token).GET().build();
         return ContentManager.HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
             .thenApply(response -> {
                 if (response.statusCode() != 200) {

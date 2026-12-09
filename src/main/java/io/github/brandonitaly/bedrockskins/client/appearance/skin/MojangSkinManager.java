@@ -5,7 +5,6 @@ import io.github.brandonitaly.bedrockskins.client.ContentManager;
 import io.github.brandonitaly.bedrockskins.pack.model.LoadedSkin;
 
 import java.io.ByteArrayOutputStream;
-import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -47,9 +46,7 @@ public final class MojangSkinManager {
             return CompletableFuture.failedFuture(e);
         }
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.minecraftservices.com/minecraft/profile/skins"))
-                .header("Authorization", "Bearer " + accessToken)
+        HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile/skins", accessToken)
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
                 .POST(HttpRequest.BodyPublishers.ofByteArray(baos.toByteArray()))
                 .build();
@@ -66,9 +63,7 @@ public final class MojangSkinManager {
     }
 
     public static CompletableFuture<Void> resetSkin(String accessToken) {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.minecraftservices.com/minecraft/profile/skins/active"))
-                .header("Authorization", "Bearer " + accessToken)
+        HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile/skins/active", accessToken)
                 .DELETE()
                 .build();
 

@@ -57,9 +57,7 @@ public final class CapeManager {
     private CapeManager() {}
 
     public static CompletableFuture<List<MinecraftCape>> fetchOwnedCapes(String accessToken) {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.minecraftservices.com/minecraft/profile"))
-                .header("Authorization", "Bearer " + accessToken)
+        HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile", accessToken)
                 .GET()
                 .build();
         return ContentManager.HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
@@ -89,9 +87,7 @@ public final class CapeManager {
 
     public static CompletableFuture<Void> equipCape(String accessToken, String capeId) {
         String jsonBody = "{\"capeId\":\"" + capeId + "\"}";
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.minecraftservices.com/minecraft/profile/capes/active"))
-                .header("Authorization", "Bearer " + accessToken)
+        HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile/capes/active", accessToken)
                 .header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(jsonBody))
                 .build();
@@ -104,9 +100,7 @@ public final class CapeManager {
     }
 
     public static CompletableFuture<Void> unequipCape(String accessToken) {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create("https://api.minecraftservices.com/minecraft/profile/capes/active"))
-                .header("Authorization", "Bearer " + accessToken)
+        HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile/capes/active", accessToken)
                 .DELETE()
                 .build();
         return ContentManager.HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
