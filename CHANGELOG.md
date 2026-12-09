@@ -1,2 +1,1 @@
-- Added support for 26.4.
-- Added a **Show Elytra** toggle to the Capes tab.
+- Owned Capes previews now reuse Minecraft's built-in texture cache.

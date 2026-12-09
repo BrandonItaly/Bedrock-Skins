@@ -107,20 +107,18 @@ public final class PreviewPlayer implements AutoCloseable {
 
         ClientAsset.Texture finalBody = forcedBody != null ? forcedBody : original.body();
         ClientAsset.Texture finalCape = hasForcedCapeOverride ? forcedCapeTexture : original.cape();
-        if (hasForcedCapeOverride && finalCape != null) {
-            Identifier path = finalCape.texturePath();
-            if (path.getNamespace().equals("bedrockskins") && path.getPath().startsWith("capes/mojang/")
-                    && !CapeManager.isCapeRegistered(path)) {
-                finalCape = null;
-            }
-        }
+        boolean accountCape = hasForcedCapeOverride && finalCape != null
+            && CapeManager.isAccountCapeTexture(finalCape.texturePath());
+        if (accountCape) finalCape = CapeManager.getRegisteredCape(finalCape.texturePath());
 
         var finalModel = forcedModel != null
             ? forcedModel
             : original.model();
 
-        ClientAsset.Texture finalElytra = previewElytra && hasForcedCapeOverride
-            ? SkinManager.resolveCapeElytra(finalCape, original.elytra()) : original.elytra();
+        ClientAsset.Texture finalElytra = original.elytra();
+        if (previewElytra && hasForcedCapeOverride) {
+            finalElytra = accountCape ? finalCape : SkinManager.resolveCapeElytra(finalCape, finalElytra);
+        }
 
         // Only allocate a new PlayerSkin if something actually changed.
         if (finalBody == original.body() && finalCape == original.cape()

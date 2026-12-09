@@ -1,5 +1,6 @@
 package io.github.brandonitaly.bedrockskins.client.appearance.skin;
 
+import io.github.brandonitaly.bedrockskins.client.appearance.cape.CapeManager;
 import io.github.brandonitaly.bedrockskins.client.persistence.LocalSkinConfig;
 import io.github.brandonitaly.bedrockskins.client.persistence.StateManager;
 
@@ -101,11 +102,19 @@ public final class SkinManager {
             if (resolvedCape.equals(CAPE_NONE)) {
                 cape = null;
                 elytra = null;
+                modified = true;
+            } else if (CapeManager.isAccountCapeTexture(resolvedCape)) {
+                ClientAsset.Texture accountCape = CapeManager.getRegisteredCape(resolvedCape);
+                if (accountCape != null) {
+                    cape = accountCape;
+                    elytra = accountCape;
+                    modified = true;
+                }
             } else {
                 cape = new ClientAsset.ResourceTexture(resolvedCape, resolvedCape);
                 elytra = resolveCapeElytra(cape, original.elytra());
+                modified = true;
             }
-            modified = true;
         }
 
         var model = loadedSkin != null
@@ -118,8 +127,6 @@ public final class SkinManager {
 
     public static ClientAsset.Texture resolveCapeElytra(ClientAsset.Texture cape, ClientAsset.Texture originalElytra) {
         if (cape == null) return null;
-        Identifier path = cape.texturePath();
-        if (path.getNamespace().equals("bedrockskins") && path.getPath().startsWith("capes/mojang/")) return cape;
         return originalElytra != null ? originalElytra : new ClientAsset.ResourceTexture(VANILLA_ELYTRA, VANILLA_ELYTRA);
     }
 

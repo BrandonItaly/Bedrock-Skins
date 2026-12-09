@@ -74,6 +74,10 @@ public final class AccountProfileRefresh {
                 break;
             }
         }
+        return localTextureProfile(id, name, textures);
+    }
+
+    public static GameProfile localTextureProfile(UUID id, String name, JsonObject textures) {
         JsonObject payload = new JsonObject();
         payload.add("textures", textures);
         String encoded = Base64.getEncoder().encodeToString(payload.toString().getBytes(StandardCharsets.UTF_8));

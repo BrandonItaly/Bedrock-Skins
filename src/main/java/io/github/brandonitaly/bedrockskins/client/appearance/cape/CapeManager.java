@@ -6,16 +6,14 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import io.github.brandonitaly.bedrockskins.client.appearance.skin.AccountProfileRefresh;
 import net.minecraft.client.Minecraft;
-import io.github.brandonitaly.bedrockskins.client.render.texture.SkinTexture;
+import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerSkin;
 import org.slf4j.Logger;
 
-import java.io.InputStream;
-import java.io.UncheckedIOException;
-import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
@@ -27,10 +25,14 @@ public final class CapeManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson GSON = new Gson();
     private static final java.util.Set<String> downloadingCapes = ConcurrentHashMap.newKeySet();
-    private static final java.util.Set<Identifier> registeredCapes = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final ConcurrentHashMap<Identifier, ClientAsset.Texture> registeredCapes = new ConcurrentHashMap<>();
 
-    public static boolean isCapeRegistered(Identifier id) {
-        return registeredCapes.contains(id);
+    public static boolean isAccountCapeTexture(Identifier id) {
+        return id.getNamespace().equals("bedrockskins") && id.getPath().startsWith("capes/mojang/");
+    }
+
+    public static ClientAsset.Texture getRegisteredCape(Identifier id) {
+        return registeredCapes.get(id);
     }
 
     public static class MinecraftCape {
@@ -118,43 +120,27 @@ public final class CapeManager {
 
         Identifier texIdx = cape.textureIdentifier;
 
-        if (isCapeRegistered(texIdx)) {
+        if (registeredCapes.containsKey(texIdx) || !downloadingCapes.add(cape.id)) {
             return;
         }
 
-        if (downloadingCapes.add(cape.id)) {
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(cape.url))
-                    .GET()
-                    .build();
-            ContentManager.HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream())
-                .thenApply(response -> {
-                    if (response.statusCode() >= 400) {
-                        throw new UncheckedIOException(new java.io.IOException("HTTP error status code: " + response.statusCode()));
-                    }
-                    try (InputStream stream = response.body()) {
-                        return NativeImage.read(stream);
-                    } catch (java.io.IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                })
-                .thenAccept(img -> {
-                    if (img != null) {
-                        Minecraft.getInstance().execute(() -> {
-                            new SkinTexture(() -> "cape_mojang_" + cape.id, img).register(Minecraft.getInstance().getTextureManager(), texIdx);
-                            registeredCapes.add(texIdx);
-                            downloadingCapes.remove(cape.id);
-                            if (onLoad != null) {
-                                onLoad.run();
-                            }
-                        });
-                    }
-                })
-                .exceptionally(e -> {
-                    LOGGER.warn("Failed to download cape " + cape.id + " from " + cape.url + ": " + e.getMessage());
-                    downloadingCapes.remove(cape.id);
-                    return null;
-                });
-        }
+        Minecraft minecraft = Minecraft.getInstance();
+        var user = minecraft.getUser();
+        JsonObject texture = new JsonObject();
+        texture.addProperty("url", cape.url);
+        JsonObject textures = new JsonObject();
+        textures.add("CAPE", texture);
+        var profile = AccountProfileRefresh.localTextureProfile(user.getProfileId(), user.getName(), textures);
+        minecraft.getSkinManager().get(profile).whenCompleteAsync((skin, error) -> {
+            downloadingCapes.remove(cape.id);
+            if (error != null) {
+                LOGGER.warn("Failed to load cape {}", cape.id, error);
+                return;
+            }
+            skin.map(PlayerSkin::cape).ifPresent(loadedCape -> {
+                registeredCapes.put(texIdx, loadedCape);
+                if (onLoad != null) onLoad.run();
+            });
+        }, minecraft);
     }
 }
