@@ -7,12 +7,7 @@ import io.github.brandonitaly.bedrockskins.gui.preview.*;
 import io.github.brandonitaly.bedrockskins.gui.widget.*;
 
 import io.github.brandonitaly.bedrockskins.client.ContentManager;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.logging.LogUtils;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -24,10 +19,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Base64;
 import java.util.concurrent.CompletableFuture;
 
 public class ImportSkinChoiceScreen extends SkinDialogScreen {
@@ -133,82 +126,23 @@ public class ImportSkinChoiceScreen extends SkinDialogScreen {
             try {
                 HttpClient client = ContentManager.HTTP_CLIENT;
 
-                // 1. Resolve UUID
-                String profileUrl = "https://api.mojang.com/users/profiles/minecraft/" + username;
-                HttpRequest profileRequest = HttpRequest.newBuilder().uri(URI.create(profileUrl)).GET().build();
-                HttpResponse<String> profileResponse = client.send(profileRequest, HttpResponse.BodyHandlers.ofString());
+                var services = minecraft.services();
+                var profile = services.profileResolver().fetchByName(username)
+                    .orElseThrow(() -> new IOException("Player not found!"));
+                String resolvedName = profile.name();
+                var textures = services.sessionService().getTextures(profile);
+                var skin = textures.skin();
+                if (skin == null) throw new IOException("No skin texture found!");
+                boolean isSlim = "slim".equals(skin.getMetadata("model"));
 
-                if (profileResponse.statusCode() == 204 || profileResponse.statusCode() == 404) {
-                    throw new Exception("Player not found!");
-                } else if (profileResponse.statusCode() != 200) {
-                    throw new Exception("Mojang API error: " + profileResponse.statusCode());
-                }
-
-                JsonObject profileJson = JsonParser.parseString(profileResponse.body()).getAsJsonObject();
-                String uuid = profileJson.get("id").getAsString();
-                String resolvedName = profileJson.get("name").getAsString();
-
-                // 2. Resolve textures
-                updateStatus("Fetching skin details...", 0xFFE0E0E0);
-                String sessionUrl = "https://sessionserver.mojang.com/session/minecraft/profile/" + uuid;
-                HttpRequest sessionRequest = HttpRequest.newBuilder().uri(URI.create(sessionUrl)).GET().build();
-                HttpResponse<String> sessionResponse = client.send(sessionRequest, HttpResponse.BodyHandlers.ofString());
-
-                if (sessionResponse.statusCode() != 200) {
-                    throw new Exception("Session API error: " + sessionResponse.statusCode());
-                }
-
-                JsonObject sessionJson = JsonParser.parseString(sessionResponse.body()).getAsJsonObject();
-                JsonArray properties = sessionJson.getAsJsonArray("properties");
-                String base64Value = null;
-                for (JsonElement propEl : properties) {
-                    JsonObject prop = propEl.getAsJsonObject();
-                    if ("textures".equals(prop.get("name").getAsString())) {
-                        base64Value = prop.get("value").getAsString();
-                        break;
-                    }
-                }
-
-                if (base64Value == null) {
-                    throw new Exception("No textures property found!");
-                }
-
-                byte[] decodedBytes = Base64.getDecoder().decode(base64Value);
-                String decodedJson = new String(decodedBytes, StandardCharsets.UTF_8);
-                JsonObject texturesObj = JsonParser.parseString(decodedJson).getAsJsonObject()
-                        .getAsJsonObject("textures");
-
-                if (texturesObj == null || !texturesObj.has("SKIN")) {
-                    throw new Exception("No skin texture found!");
-                }
-
-                JsonObject skinObj = texturesObj.getAsJsonObject("SKIN");
-                String skinUrl = skinObj.get("url").getAsString();
-                boolean isSlim = false;
-                if (skinObj.has("metadata")) {
-                    JsonObject metadata = skinObj.getAsJsonObject("metadata");
-                    if (metadata.has("model") && "slim".equals(metadata.get("model").getAsString())) {
-                        isSlim = true;
-                    }
-                }
-
-                String capeUrl = null;
-                if (texturesObj.has("CAPE")) {
-                    JsonObject capeObj = texturesObj.getAsJsonObject("CAPE");
-                    if (capeObj.has("url")) {
-                        capeUrl = capeObj.get("url").getAsString();
-                    }
-                }
-
-                // 3. Download skin
                 updateStatus("Downloading skin texture...", 0xFFE0E0E0);
-                tempSkin = downloadToTempFile(client, skinUrl, ".png");
+                tempSkin = downloadToTempFile(client, skin.getUrl(), ".png");
 
-                // Download cape
-                if (capeUrl != null) {
+                var cape = textures.cape();
+                if (cape != null) {
                     updateStatus("Downloading cape texture...", 0xFFE0E0E0);
                     try {
-                        tempCape = downloadToTempFile(client, capeUrl, ".png");
+                        tempCape = downloadToTempFile(client, cape.getUrl(), ".png");
                     } catch (Exception e) {
                         LOGGER.warn("Failed to download cape for " + resolvedName, e);
                     }
@@ -217,7 +151,6 @@ public class ImportSkinChoiceScreen extends SkinDialogScreen {
                 // Transition to AddSkinScreen
                 final Path finalTempSkin = tempSkin;
                 final Path finalTempCape = tempCape;
-                final boolean finalIsSlim = isSlim;
                 minecraft.execute(() -> {
                     this.minecraft.gui.setScreen(new AddSkinScreen(
                             (SkinSelectionScreen) parent,
@@ -225,7 +158,7 @@ public class ImportSkinChoiceScreen extends SkinDialogScreen {
                             finalTempSkin.toAbsolutePath().toString(),
                             finalTempCape != null ? finalTempCape.toAbsolutePath().toString() : null,
                             resolvedName,
-                            finalIsSlim,
+                            isSlim,
                             true
                     ));
                 });

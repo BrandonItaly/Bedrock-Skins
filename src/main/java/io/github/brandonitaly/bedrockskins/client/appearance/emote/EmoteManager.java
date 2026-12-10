@@ -20,6 +20,7 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
 import io.github.brandonitaly.bedrockskins.client.render.texture.SkinTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -397,7 +398,7 @@ public final class EmoteManager {
         if (after == null || afterTime == beforeTime) return vector(before, fallback);
         float[] a = vector(before, fallback), b = vector(after, fallback);
         float alpha = (time - beforeTime) / (afterTime - beforeTime);
-        return new float[] {lerp(a[0], b[0], alpha), lerp(a[1], b[1], alpha), lerp(a[2], b[2], alpha)};
+        return new float[] {Mth.lerp(alpha, a[0], b[0]), Mth.lerp(alpha, a[1], b[1]), Mth.lerp(alpha, a[2], b[2])};
     }
 
     private static float[] vector(JsonElement value, float[] fallback) {
@@ -413,8 +414,6 @@ public final class EmoteManager {
         }
         return result;
     }
-
-    private static float lerp(float a, float b, float alpha) { return a + (b - a) * alpha; }
 
     private static void restore(ModelPart part) {
         if (part == null) return;
