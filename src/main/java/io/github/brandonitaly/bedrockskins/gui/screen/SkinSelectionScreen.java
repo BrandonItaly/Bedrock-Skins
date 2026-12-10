@@ -78,8 +78,10 @@ public class SkinSelectionScreen extends Screen {
     private String selectedPackId;
     private final Map<String, List<LoadedSkin>> skinCache = new HashMap<>();
 
-    private final Rect rPacks = new Rect(), rSkins = new Rect(), rPreview = new Rect();
-    private final Rect rCosmeticCategories = new Rect(), rCosmeticOptions = new Rect();
+    private ScreenRectangle rPacks;
+    private ScreenRectangle rSkins;
+    private ScreenRectangle rPreview;
+    private ScreenRectangle rCosmeticOptions;
     private Button openPacksButton, doneButton;
     private SpriteIconButton colorPickerButton;
     private ColorPaletteWidget colorPalette;
@@ -136,7 +138,7 @@ public class SkinSelectionScreen extends Screen {
         if (previewPanel == null) {
             previewPanel = new SkinPreviewPanel(minecraft, font, this::onFavoritesChanged);
         }
-        previewPanel.init(rPreview.x, rPreview.y, rPreview.w, rPreview.h, this, this::addRenderableWidget);
+        previewPanel.init(rPreview.left(), rPreview.top(), rPreview.width(), rPreview.height(), this, this::addRenderableWidget);
         
         //? if >=26.4 {
         /*var tabBuilder = MenuTabBar.builder(tabManager, width);
@@ -212,7 +214,7 @@ public class SkinSelectionScreen extends Screen {
         boolean isSkins = activeTab == AppearanceTab.SKINS;
         setVisible(isSkins, packList, skinGrid);
         if (previewPanel != null) {
-            previewPanel.reposition(rPreview.x, rPreview.y, rPreview.w, rPreview.h);
+            previewPanel.reposition(rPreview.left(), rPreview.top(), rPreview.width(), rPreview.height());
             previewPanel.updateButtonsForTab(activeTab);
         }
         positionCosmeticControls();
@@ -313,11 +315,10 @@ public class SkinSelectionScreen extends Screen {
         }
 
         int top = topY + 8;
-        rPacks.set(10, top, sideW, innerH);
-        rSkins.set(rPacks.right() + 6, top, centerW, innerH);
-        rPreview.set(rSkins.right() + 6, top, sideW, innerH);
-        rCosmeticCategories.set(rPacks.x, rPacks.y, rPacks.w, rPacks.h);
-        rCosmeticOptions.set(rPacks.x, rPacks.y + rPacks.h, rPacks.w, 0);
+        rPacks = new ScreenRectangle(10, top, sideW, innerH);
+        rSkins = new ScreenRectangle(rPacks.right() + 6, top, centerW, innerH);
+        rPreview = new ScreenRectangle(rSkins.right() + 6, top, sideW, innerH);
+        rCosmeticOptions = new ScreenRectangle(rPacks.left(), rPacks.bottom(), rPacks.width(), 0);
     }
 
     private void initWidgets(ScreenRectangle tabArea) {
@@ -470,21 +471,21 @@ public class SkinSelectionScreen extends Screen {
         refreshPackList();
     }
 
-    private static int panelContentY(Rect panel) {
-        return panel.y + GuiUtils.PANEL_HEADER_HEIGHT - 1;
+    private static int panelContentY(ScreenRectangle panel) {
+        return panel.top() + GuiUtils.PANEL_HEADER_HEIGHT - 1;
     }
 
-    private static int panelContentHeight(Rect panel) {
-        return Math.max(10, panel.h - GuiUtils.PANEL_HEADER_HEIGHT - 1);
+    private static int panelContentHeight(ScreenRectangle panel) {
+        return Math.max(10, panel.height() - GuiUtils.PANEL_HEADER_HEIGHT - 1);
     }
 
-    private static int panelContentWidth(Rect panel) {
-        return Math.max(10, panel.w - PANEL_CONTENT_INSET * 2);
+    private static int panelContentWidth(ScreenRectangle panel) {
+        return Math.max(10, panel.width() - PANEL_CONTENT_INSET * 2);
     }
 
-    private static void positionPanelContent(AbstractWidget widget, Rect panel) {
-        widget.setPosition(panel.x + SIDEBAR_CONTENT_INSET, panelContentY(panel));
-        widget.setWidth(Math.max(10, panel.w - SIDEBAR_CONTENT_INSET * 2));
+    private static void positionPanelContent(AbstractWidget widget, ScreenRectangle panel) {
+        widget.setPosition(panel.left() + SIDEBAR_CONTENT_INSET, panelContentY(panel));
+        widget.setWidth(Math.max(10, panel.width() - SIDEBAR_CONTENT_INSET * 2));
         widget.setHeight(panelContentHeight(panel));
     }
     
@@ -580,11 +581,11 @@ public class SkinSelectionScreen extends Screen {
     public void extractRenderState(GuiGraphicsExtractor gui, int mouseX, int mouseY, float delta) {
     //?}
         if (activeTab == AppearanceTab.SKINS) {
-            GuiUtils.drawPanelChrome(gui, rPacks.x, rPacks.y, rPacks.w, rPacks.h, Component.translatable("bedrockskins.gui.packs"), font);
-            GuiUtils.drawPanelChrome(gui, rSkins.x, rSkins.y, rSkins.w, rSkins.h, Component.literal(GuiSkinUtils.getPackDisplayName(selectedPackId)), font);
+            GuiUtils.drawPanelChrome(gui, rPacks.left(), rPacks.top(), rPacks.width(), rPacks.height(), Component.translatable("bedrockskins.gui.packs"), font);
+            GuiUtils.drawPanelChrome(gui, rSkins.left(), rSkins.top(), rSkins.width(), rSkins.height(), Component.literal(GuiSkinUtils.getPackDisplayName(selectedPackId)), font);
         } else if (activeTab == AppearanceTab.COSMETICS) {
-            GuiUtils.drawPanelChrome(gui, rCosmeticCategories.x, rCosmeticCategories.y,
-                rCosmeticCategories.w, rCosmeticCategories.h, Component.translatable("bedrockskins.gui.categories"), font);
+            GuiUtils.drawPanelChrome(gui, rPacks.left(), rPacks.top(),
+                rPacks.width(), rPacks.height(), Component.translatable("bedrockskins.gui.categories"), font);
             if (colorPickerOpen) {
                 renderCosmeticCustomization(gui, mouseX, mouseY);
             } else {
@@ -593,19 +594,19 @@ public class SkinSelectionScreen extends Screen {
                     : "all".equals(selectedCosmeticType)
                         ? Component.translatable("bedrockskins.cosmetics.all")
                         : PersonaTypeNames.displayName(selectedCosmeticType);
-                GuiUtils.drawPanelChrome(gui, rSkins.x, rSkins.y, rSkins.w, rSkins.h, gridTitle, font);
+                GuiUtils.drawPanelChrome(gui, rSkins.left(), rSkins.top(), rSkins.width(), rSkins.height(), gridTitle, font);
                 if (visibleCosmeticCount == 0) gui.centeredText(font, Component.translatable("bedrockskins.cosmetics.none"),
-                    rSkins.x + rSkins.w / 2, rSkins.y + rSkins.h / 2, 0xFFAAAAAA);
+                    rSkins.left() + rSkins.width() / 2, rSkins.top() + rSkins.height() / 2, 0xFFAAAAAA);
             }
         } else if (activeTab == AppearanceTab.CAPES) {
-            GuiUtils.drawPanelChrome(gui, rPacks.x, rPacks.y, rPacks.w, rPacks.h, Component.translatable("bedrockskins.gui.categories"), font);
+            GuiUtils.drawPanelChrome(gui, rPacks.left(), rPacks.top(), rPacks.width(), rPacks.height(), Component.translatable("bedrockskins.gui.categories"), font);
             Component gridTitle = "owned".equals(selectedCapesCategory)
                 ? Component.translatable("bedrockskins.capes.owned")
                 : Component.translatable("bedrockskins.capes.skinpack");
-            GuiUtils.drawPanelChrome(gui, rSkins.x, rSkins.y, rSkins.w, rSkins.h, gridTitle, font);
+            GuiUtils.drawPanelChrome(gui, rSkins.left(), rSkins.top(), rSkins.width(), rSkins.height(), gridTitle, font);
 
-            int centerX = rSkins.x + rSkins.w / 2;
-            int centerY = rSkins.y + rSkins.h / 2;
+            int centerX = rSkins.left() + rSkins.width() / 2;
+            int centerY = rSkins.top() + rSkins.height() / 2;
             if ("owned".equals(selectedCapesCategory)) {
                 if (capeFetchError != null) {
                     gui.centeredText(font, Component.literal(capeFetchError), centerX, centerY, 0xFFFF5555);
@@ -616,13 +617,13 @@ public class SkinSelectionScreen extends Screen {
                 }
             }
         } else if (activeTab == AppearanceTab.EMOTES) {
-            GuiUtils.drawPanelChrome(gui, rPacks.x, rPacks.y, rPacks.w, rPacks.h,
+            GuiUtils.drawPanelChrome(gui, rPacks.left(), rPacks.top(), rPacks.width(), rPacks.height(),
                 Component.translatable("bedrockskins.gui.categories"), font);
-            GuiUtils.drawPanelChrome(gui, rSkins.x, rSkins.y, rSkins.w, rSkins.h,
+            GuiUtils.drawPanelChrome(gui, rSkins.left(), rSkins.top(), rSkins.width(), rSkins.height(),
                 Component.translatable("bedrockskins.gui.emotes"), font);
             if (EmoteManager.all().isEmpty()) {
                 gui.centeredText(font, Component.translatable("bedrockskins.emotes.none"),
-                    rSkins.x + rSkins.w / 2, rSkins.y + rSkins.h / 2, 0xFFAAAAAA);
+                    rSkins.left() + rSkins.width() / 2, rSkins.top() + rSkins.height() / 2, 0xFFAAAAAA);
             }
         }
 
@@ -631,8 +632,8 @@ public class SkinSelectionScreen extends Screen {
         if (previewPanel != null) previewPanel.renderPreview(gui, mouseX);
         if (activeTab == AppearanceTab.COSMETICS
                 && PersonaManager.isSideSelectable(previewPanel == null ? null : previewPanel.getSelectedCosmetic())) {
-            gui.centeredText(font, selectedLimbSideLabel(), rPreview.x + rPreview.w / 2,
-                rPreview.y + Math.max(0, (GuiUtils.PANEL_HEADER_HEIGHT - font.lineHeight) / 2),
+            gui.centeredText(font, selectedLimbSideLabel(), rPreview.left() + rPreview.width() / 2,
+                rPreview.top() + Math.max(0, (GuiUtils.PANEL_HEADER_HEIGHT - font.lineHeight) / 2),
                 0xFFFFFFFF);
         }
         //? if >=26.4 {
@@ -692,7 +693,7 @@ public class SkinSelectionScreen extends Screen {
     }
 
     private int searchWidth() {
-        return Math.min(SEARCH_WIDTH, Math.max(SEARCH_HEIGHT, rSkins.w - 8));
+        return Math.min(SEARCH_WIDTH, Math.max(SEARCH_HEIGHT, rSkins.width() - 8));
     }
 
     private int searchLeft() {
@@ -701,17 +702,17 @@ public class SkinSelectionScreen extends Screen {
     }
 
     private int searchTop() {
-        return rSkins.y - 1 + (GuiUtils.PANEL_HEADER_HEIGHT - SEARCH_HEIGHT) / 2;
+        return rSkins.top() - 1 + (GuiUtils.PANEL_HEADER_HEIGHT - SEARCH_HEIGHT) / 2;
     }
 
     private void renderCosmeticCustomization(GuiGraphicsExtractor gui, int mouseX, int mouseY) {
         LoadedCosmetic cosmetic = previewPanel == null ? null : previewPanel.getSelectedCosmetic();
         boolean colors = colorPickerOpen && PersonaManager.isColorSelectable(cosmetic);
-        if (!colors || rCosmeticOptions.h <= 0) return;
+        if (!colors || rCosmeticOptions.height() <= 0) return;
 
         Component heading = Component.translatable("bedrockskins.persona.color.title");
-        GuiUtils.drawPanelChrome(gui, rCosmeticOptions.x, rCosmeticOptions.y,
-            rCosmeticOptions.w, rCosmeticOptions.h, heading, font);
+        GuiUtils.drawPanelChrome(gui, rCosmeticOptions.left(), rCosmeticOptions.top(),
+            rCosmeticOptions.width(), rCosmeticOptions.height(), heading, font);
     }
 
     private void refreshSelectedCosmeticPreview(LoadedCosmetic cosmetic) {
@@ -753,12 +754,6 @@ public class SkinSelectionScreen extends Screen {
     protected void renderMenuBackground(GuiGraphicsExtractor graphics) {
         graphics.blit(RenderPipelines.GUI_TEXTURED, BedrockSkinsSprites.TAB_HEADER_BACKGROUND, 0, 0, 0.0F, 0.0F, width, layout.getHeaderHeight(), 16, 16);
         super.extractMenuBackground(graphics);
-    }
-
-    private static class Rect {
-        int x, y, w, h;
-        void set(int x, int y, int w, int h) { this.x = x; this.y = y; this.w = w; this.h = h; }
-        int right() { return x + w; }
     }
 
     @Override
@@ -851,12 +846,12 @@ public class SkinSelectionScreen extends Screen {
 
     private void positionCosmeticControls() {
         if (colorPickerButton != null) {
-            int colorX = previewPanel != null ? previewPanel.floatingControlX() : rPreview.x;
-            int colorY = previewPanel != null ? previewPanel.floatingControlY() : rPreview.y;
+            int colorX = previewPanel != null ? previewPanel.floatingControlX() : rPreview.left();
+            int colorY = previewPanel != null ? previewPanel.floatingControlY() : rPreview.top();
             colorPickerButton.setPosition(colorX, colorY);
         }
-        int sideY = rPreview.y + (GuiUtils.PANEL_HEADER_HEIGHT - 20) / 2;
-        if (previousSideButton != null) previousSideButton.setPosition(rPreview.x + 8, sideY);
+        int sideY = rPreview.top() + (GuiUtils.PANEL_HEADER_HEIGHT - 20) / 2;
+        if (previousSideButton != null) previousSideButton.setPosition(rPreview.left() + 8, sideY);
         if (nextSideButton != null) nextSideButton.setPosition(rPreview.right() - 28, sideY);
     }
 
@@ -878,9 +873,9 @@ public class SkinSelectionScreen extends Screen {
         if (colorPalette != null) {
             WidgetVisibility.setVisible(colorPalette, colorsVisible);
             colorPalette.active = colorsVisible;
-            colorPalette.setBounds(rCosmeticOptions.x + 4, customizationContentY(),
-                rCosmeticOptions.w - 8,
-                rCosmeticOptions.h - GuiUtils.PANEL_HEADER_HEIGHT - 8);
+            colorPalette.setBounds(rCosmeticOptions.left() + 4, customizationContentY(),
+                rCosmeticOptions.width() - 8,
+                rCosmeticOptions.height() - GuiUtils.PANEL_HEADER_HEIGHT - 8);
         }
         if (previousSideButton != null) WidgetVisibility.setVisible(previousSideButton, sideSelectable);
         if (nextSideButton != null) WidgetVisibility.setVisible(nextSideButton, sideSelectable);
@@ -912,13 +907,12 @@ public class SkinSelectionScreen extends Screen {
         if (cosmeticSidebar == null) return;
         LoadedCosmetic cosmetic = previewPanel == null ? null : previewPanel.getSelectedCosmetic();
         boolean colors = colorPickerOpen && PersonaManager.isColorSelectable(cosmetic);
-        rCosmeticCategories.set(rPacks.x, rPacks.y, rPacks.w, rPacks.h);
-        rCosmeticOptions.set(rSkins.x, rSkins.y, rSkins.w, colors ? rSkins.h : 0);
-        positionPanelContent(cosmeticSidebar, rCosmeticCategories);
+        rCosmeticOptions = new ScreenRectangle(rSkins.left(), rSkins.top(), rSkins.width(), colors ? rSkins.height() : 0);
+        positionPanelContent(cosmeticSidebar, rPacks);
     }
 
     private int customizationContentY() {
-        return rCosmeticOptions.y + GuiUtils.PANEL_HEADER_HEIGHT + 4;
+        return rCosmeticOptions.top() + GuiUtils.PANEL_HEADER_HEIGHT + 4;
     }
 
     private void refreshCosmeticGrid() {

@@ -217,11 +217,8 @@ public final class EmoteWheelScreen extends Screen {
         if (name == null) return "";
         if (font.width(name) <= maxWidth) return name;
         String suffix = "…";
-        String shortened = name;
-        while (!shortened.isEmpty() && font.width(shortened + suffix) > maxWidth) {
-            shortened = shortened.substring(0, shortened.length() - 1);
-        }
-        return shortened + suffix;
+        int targetWidth = Math.max(0, maxWidth - font.width(suffix));
+        return font.plainSubstrByWidth(name, targetWidth) + suffix;
     }
 
     private void renderCenterLabel(GuiGraphicsExtractor gui, String name, int centerX, int centerY) {

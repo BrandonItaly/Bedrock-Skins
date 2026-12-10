@@ -36,6 +36,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Util;
 
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -549,7 +550,7 @@ public class SkinPreviewPanel {
     private void setUploadStatus(String message, boolean isError) {
         this.uploadStatusMessage = message;
         this.uploadStatusIsError = isError;
-        this.uploadStatusTime = System.currentTimeMillis();
+        this.uploadStatusTime = Util.getMillis();
     }
 
     private void toggleFavorite() {
@@ -702,7 +703,7 @@ public class SkinPreviewPanel {
             int rotateY = Math.min((int)(centerY + (scale * 0.95f)), contentBottom - rotateH - 2);
             gui.blitSprite(RenderPipelines.GUI_TEXTURED, BedrockSkinsSprites.ROTATE_SPRITE, centerX - (rotateW / 2), rotateY, rotateW, rotateH);
 
-            if (uploadStatusMessage != null && System.currentTimeMillis() - uploadStatusTime < 4500) {
+            if (uploadStatusMessage != null && Util.getMillis() - uploadStatusTime < 4500) {
                 int statusColor = uploadStatusIsError ? 0xFFFF5555 : 0xFF55FF55;
                 gui.centeredText(font, Component.literal(uploadStatusMessage), centerX, contentTop + 4, statusColor);
             }
@@ -742,9 +743,7 @@ public class SkinPreviewPanel {
         if (font.width(text) <= maxWidth) return text;
         String ellipsis = "...";
         int targetWidth = Math.max(0, maxWidth - font.width(ellipsis));
-        int end = text.length();
-        while (end > 0 && font.width(text.substring(0, end)) > targetWidth) end--;
-        return text.substring(0, end) + ellipsis;
+        return font.plainSubstrByWidth(text, targetWidth) + ellipsis;
     }
     
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
