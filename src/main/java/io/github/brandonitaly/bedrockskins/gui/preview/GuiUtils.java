@@ -22,7 +22,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-//? if >=26.4 {
+//? if >=26.1 {
 /*import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -42,7 +42,7 @@ public final class GuiUtils {
 
     private static class ElytraPreview {
         // The wardrobe can open before a world binds the registered item's components.
-        //? if >=26.4 {
+        //? if >=26.1 {
         /*private static final ItemStack STACK = new ItemStack(Holder.direct(Items.ELYTRA,
             DataComponentMap.builder()
                 .set(DataComponents.EQUIPPABLE, Equippable.builder(EquipmentSlot.CHEST)

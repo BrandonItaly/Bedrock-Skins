@@ -1,1 +1,2 @@
+- Fixed a crash on versions before 26.4 when previewing Elytra in the wardrobe from the main menu before joining a world.
 - Owned Capes previews now reuse Minecraft's built-in texture cache.
