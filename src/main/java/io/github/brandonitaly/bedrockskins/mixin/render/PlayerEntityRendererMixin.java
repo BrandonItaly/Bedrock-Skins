@@ -6,10 +6,15 @@ import io.github.brandonitaly.bedrockskins.client.appearance.skin.SkinManager;
 import io.github.brandonitaly.bedrockskins.client.appearance.persona.PersonaManager;
 import io.github.brandonitaly.bedrockskins.client.appearance.skin.MojangSkinManager;
 import io.github.brandonitaly.bedrockskins.client.render.state.RenderPoseUtils;
-import io.github.brandonitaly.bedrockskins.pack.model.LoadedSkin;
 import io.github.brandonitaly.bedrockskins.pack.loader.SkinPackLoader;
 import io.github.brandonitaly.bedrockskins.pack.model.SkinId;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
 import net.minecraft.client.model.HumanoidModel;
@@ -72,11 +77,33 @@ public abstract class PlayerEntityRendererMixin {
         }
     }
 
+    @WrapWithCondition(
+        method = "renderHand",
+        at = @At(
+            value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/SubmitNodeCollector;submitModelPart(Lnet/minecraft/client/model/geom/ModelPart;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/rendertype/RenderType;IILnet/minecraft/client/renderer/texture/TextureAtlasSprite;)V"
+        )
+    )
+    private boolean bedrockSkins$shouldSubmitArm(SubmitNodeCollector collector, ModelPart part, PoseStack poseStack,
+                                                 RenderType renderType, int light, int overlay, TextureAtlasSprite sprite) {
+        if (SkinManager.getLocalSelectedKey() != null) return false;
+        PersonaManager.Occlusion hidden = PersonaManager.occlusion(minecraftUuid());
+        HumanoidModel<?> model = ((AvatarRenderer<?>)(Object)this).getModel();
+        if (part == model.rightArm) return !hidden.rightArm();
+        if (part == model.leftArm) return !hidden.leftArm();
+        if (model instanceof PlayerModel playerModel) {
+            if (part == playerModel.rightSleeve) return !hidden.rightSleeve();
+            if (part == playerModel.leftSleeve) return !hidden.leftSleeve();
+        }
+        return true;
+    }
+
     @Inject(method = "renderHand", at = @At("TAIL"))
     private void bedrockSkins$renderBedrockHand(PoseStack matrices, SubmitNodeCollector queue, int light, Identifier tex, ModelPart arm, boolean sleeveVisible, CallbackInfo ci) {
         HumanoidModel<?> model = ((AvatarRenderer<?>)(Object)this).getModel();
         boolean isRightArm = (arm == model.rightArm);
-        PersonaManager.Occlusion hidden = PersonaManager.occlusion(minecraftUuid());
+        var playerId = minecraftUuid();
+        PersonaManager.Occlusion hidden = PersonaManager.occlusion(playerId);
         SkinId skinId = SkinManager.getLocalSelectedKey();
         if (skinId != null) {
             var bedrockModel = BedrockModelManager.getModel(skinId);
@@ -104,17 +131,12 @@ public abstract class PlayerEntityRendererMixin {
             }
         }
 
-        boolean isBedrockSlim = false;
-        if (skinId != null) {
-            LoadedSkin loaded = SkinPackLoader.getLoadedSkin(skinId);
-            if (loaded != null) isBedrockSlim = MojangSkinManager.isSkinSlim(loaded);
-        }
-        boolean slim = isBedrockSlim || (net.minecraft.client.Minecraft.getInstance().player != null
-            && net.minecraft.client.Minecraft.getInstance().player.getSkin().model()
-                == net.minecraft.world.entity.player.PlayerModelType.SLIM);
-
-        java.util.UUID playerId = minecraftUuid();
-        for (var cosmetic : PersonaManager.equipped(playerId)) {
+        var cosmetics = PersonaManager.equipped(playerId);
+        if (cosmetics.isEmpty()) return;
+        var player = Minecraft.getInstance().player;
+        boolean slim = MojangSkinManager.isSkinSlim(SkinPackLoader.getLoadedSkin(skinId))
+            || (player != null && player.getSkin().model() == PlayerModelType.SLIM);
+        for (var cosmetic : cosmetics) {
             if (!PersonaManager.rendersArm(playerId, cosmetic, isRightArm)) continue;
             var cosmeticModel = PersonaManager.model(cosmetic, slim);
             var cosmeticTexture = PersonaManager.texture(playerId, cosmetic);
@@ -136,30 +158,21 @@ public abstract class PlayerEntityRendererMixin {
 
     @Unique
     private java.util.UUID minecraftUuid() {
-        var player = net.minecraft.client.Minecraft.getInstance().player;
+        var player = Minecraft.getInstance().player;
         return player == null ? null : player.getUUID();
     }
 
     @Inject(method = "isEntityUpsideDown", at = @At("HEAD"), cancellable = true)
     private void isEntityUpsideDown(Avatar player, CallbackInfoReturnable<Boolean> ci) {
-        if (player instanceof AbstractClientPlayer cp) {
-            SkinId skinId = SkinManager.getSkin(cp.getUUID());
-            if (skinId != null) {
-                var skin = SkinPackLoader.getLoadedSkin(skinId);
-                if (skin != null && skin.upsideDown) ci.setReturnValue(true);
-            }
-        }
+        if (!(player instanceof AbstractClientPlayer cp)) return;
+        var skin = SkinPackLoader.getLoadedSkin(SkinManager.getSkin(cp.getUUID()));
+        if (skin != null && skin.upsideDown) ci.setReturnValue(true);
     }
 
     @Inject(method = "getTextureLocation", at = @At("HEAD"), cancellable = true)
     private void getTexture(AvatarRenderState state, CallbackInfoReturnable<Identifier> ci) {
-        java.util.UUID uuid = BedrockRenderStateStore.getUniqueId(state);
-        if (uuid != null) {
-            SkinId skinId = SkinManager.getSkin(uuid);
-            if (skinId != null) {
-                var skin = SkinPackLoader.getLoadedSkin(skinId);
-                if (skin != null && skin.identifier != null) ci.setReturnValue(skin.identifier);
-            }
-        }
+        var uuid = BedrockRenderStateStore.getUniqueId(state);
+        var skin = SkinPackLoader.getLoadedSkin(SkinManager.getSkin(uuid));
+        if (skin != null && skin.identifier != null) ci.setReturnValue(skin.identifier);
     }
 }

@@ -26,8 +26,7 @@
     "skin.PlayerHeadGlyphMixin",
     "skin.VoiceChatHeadMixin",
     "gui.TitleScreenMixin",
-    "skin.ClientLanguageMixin",
-    "render.AvatarRendererCancelMixin"
+    "skin.ClientLanguageMixin"
   ],
   "mixins": [],
   "injectors": {
