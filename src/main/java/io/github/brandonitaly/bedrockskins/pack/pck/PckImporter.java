@@ -11,7 +11,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -135,7 +134,7 @@ public class PckImporter {
                 byte[] skinData = asset.data();
                 boolean skinSaved = false;
                 
-                try (NativeImage image = NativeImage.read(new ByteArrayInputStream(skinData))) {
+                try (NativeImage image = NativeImage.read(skinData)) {
                     int width = image.getWidth();
                     int height = image.getHeight();
 

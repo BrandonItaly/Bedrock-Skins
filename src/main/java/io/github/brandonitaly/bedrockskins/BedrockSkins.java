@@ -16,13 +16,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 //?} else if neoforge {
 /*import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.ModContainer;*/
 //?}
 import net.minecraft.server.level.ServerPlayer;
@@ -266,13 +263,11 @@ class ServerSkinHandler {
         final long now = System.nanoTime();
         final Long last = lastSkinChange.get(uuid);
 
-        // Security: Rate Limiting / cooldown (5s)
         if (last != null && now - last < RATE_LIMIT_NANOS) {
             logger.warn("Player {} is changing skins too quickly.", player.getName().getString());
             return;
         }
 
-        // Security: Server-side Validation
         if (skinId != null) {
             if (textureData.length > MAX_TEXTURE_SIZE) {
                 logger.warn("Player {} sent oversized texture ({} bytes).", player.getName().getString(), textureData.length);
@@ -294,23 +289,9 @@ class ServerSkinHandler {
 
         logger.info("Player {} set skin to {}", player.getName().getString(), (skinId == null ? "RESET" : skinId.toString()));
 
-        String hash = null;
-        if (skinId == null) {
-            ServerSkinManager.removeSkin(uuid);
-        } else {
-            try {
-                // Validate by creating a temporary PlayerSkinData object
-                new PlayerSkinData(skinId, geometry, textureData, capeData);
-            } catch (IllegalArgumentException e) {
-                logger.warn("Player {} sent invalid geometry payload.", player.getName().getString());
-                return;
-            }
-            hash = ServerSkinManager.setSkin(uuid, skinId, geometry, textureData, capeData);
-        }
-
+        String hash = ServerSkinManager.setSkin(uuid, skinId, geometry, textureData, capeData);
         lastSkinChange.put(uuid, now);
 
-        // Broadcast to all players
         broadcaster.accept(new BedrockSkinsNetworking.SkinAnnouncePayload(uuid, skinId, hash));
         ServerAppearanceEvents.skinChanged(uuid);
     }

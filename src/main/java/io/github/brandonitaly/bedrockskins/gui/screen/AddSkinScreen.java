@@ -138,7 +138,7 @@ public class AddSkinScreen extends SkinDialogScreen {
             String importsPackId = MinecraftAccountSkin.PACK_ID;
             Path storeDir = WritableSkinPack.ensure(importsPackId);
 
-            String safeSkinId = skinName.replaceAll("[^a-zA-Z0-9_-]", "").toLowerCase();
+            String safeSkinId = skinName.replaceAll("[^a-zA-Z0-9_-]", "").toLowerCase(java.util.Locale.ROOT);
             
             Path targetTexture = storeDir.resolve(safeSkinId + ".png");
             Files.copy(Path.of(texturePath), targetTexture, StandardCopyOption.REPLACE_EXISTING);

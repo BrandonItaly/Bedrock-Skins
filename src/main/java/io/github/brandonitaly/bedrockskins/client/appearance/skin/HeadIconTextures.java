@@ -44,10 +44,8 @@ public final class HeadIconTextures {
         for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) {
             atlas.setPixel(64 + x, 64 + y, pixels[y * 64 + x]);
         }
-        SkinTexture output = new SkinTexture(() -> "bedrock_head_icon", atlas);
         Identifier id = Identifier.fromNamespaceAndPath("bedrockskins", "head_icons/" + nextId++);
-        output.register(manager, id);
-        output.upload();
+        SkinTexture.register(manager, id, () -> "bedrock_head_icon", atlas);
         CACHE.put(key, id);
         return id;
     }

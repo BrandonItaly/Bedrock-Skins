@@ -153,7 +153,7 @@ final class PckLocalizationSupport {
                 continue;
             }
 
-            Map<String, String> map = out.computeIfAbsent(blockLang, k -> new HashMap<>((int) (pairs / 0.75f) + 1));
+            Map<String, String> map = out.computeIfAbsent(blockLang, k -> HashMap.newHashMap(pairs));
 
             for (int k = 0; k < pairs && r.hasRemaining(); k++) {
                 if (r.remaining() < 1) break;
