@@ -44,7 +44,7 @@ public final class CapeManager {
 
         public MinecraftCape(String id, String state, String url, String alias) {
             this(id, state, url, alias, Identifier.fromNamespaceAndPath("bedrockskins",
-                "capes/mojang/" + id.toLowerCase().replace("-", "_").replace(" ", "_")));
+                "capes/mojang/" + id.toLowerCase(java.util.Locale.ROOT).replace("-", "_").replace(" ", "_")));
         }
 
         public MinecraftCape(String id, String state, String url, String alias, Identifier textureIdentifier) {
@@ -88,29 +88,20 @@ public final class CapeManager {
     }
 
     public static CompletableFuture<Void> equipCape(String accessToken, String capeId) {
-        String jsonBody = "{\"capeId\":\"" + capeId + "\"}";
+        JsonObject body = new JsonObject();
+        body.addProperty("capeId", capeId);
         HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile/capes/active", accessToken)
                 .header("Content-Type", "application/json")
-                .PUT(HttpRequest.BodyPublishers.ofString(jsonBody))
+                .PUT(HttpRequest.BodyPublishers.ofString(GSON.toJson(body)))
                 .build();
-        return ContentManager.HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenAccept(response -> {
-                    if (response.statusCode() != 200 && response.statusCode() != 204) {
-                        throw new RuntimeException("Failed to equip cape: HTTP " + response.statusCode());
-                    }
-                });
+        return ContentManager.sendAccountChange(request, "equip cape");
     }
 
     public static CompletableFuture<Void> unequipCape(String accessToken) {
         HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile/capes/active", accessToken)
                 .DELETE()
                 .build();
-        return ContentManager.HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenAccept(response -> {
-                    if (response.statusCode() != 200 && response.statusCode() != 204) {
-                        throw new RuntimeException("Failed to unequip cape: HTTP " + response.statusCode());
-                    }
-                });
+        return ContentManager.sendAccountChange(request, "unequip cape");
     }
 
     public static void downloadAndRegisterCape(MinecraftCape cape, Runnable onLoad) {

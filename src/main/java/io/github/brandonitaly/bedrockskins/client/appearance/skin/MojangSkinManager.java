@@ -1,13 +1,11 @@
 package io.github.brandonitaly.bedrockskins.client.appearance.skin;
 
 import io.github.brandonitaly.bedrockskins.client.ContentManager;
-
 import io.github.brandonitaly.bedrockskins.pack.model.LoadedSkin;
 
-import java.io.ByteArrayOutputStream;
 import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -16,7 +14,7 @@ public final class MojangSkinManager {
 
     public static boolean isSkinSlim(LoadedSkin skin) {
         return skin != null && skin.geometryData != null
-            && skin.geometryData.toString().toLowerCase().contains("slim");
+            && skin.geometryData.toString().toLowerCase(Locale.ROOT).contains("slim");
     }
 
     public static CompletableFuture<Void> uploadSkin(String accessToken, byte[] textureBytes, String variant) {
@@ -25,41 +23,23 @@ public final class MojangSkinManager {
         }
 
         String boundary = "----BedrockSkinsBoundary" + UUID.randomUUID().toString().replace("-", "");
-        ByteArrayOutputStream baos = new ByteArrayOutputStream();
-
-        try {
-            // Part 1: variant
-            baos.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
-            baos.write("Content-Disposition: form-data; name=\"variant\"\r\n\r\n".getBytes(StandardCharsets.UTF_8));
-            baos.write((variant + "\r\n").getBytes(StandardCharsets.UTF_8));
-
-            // Part 2: file
-            baos.write(("--" + boundary + "\r\n").getBytes(StandardCharsets.UTF_8));
-            baos.write("Content-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\n".getBytes(StandardCharsets.UTF_8));
-            baos.write("Content-Type: image/png\r\n\r\n".getBytes(StandardCharsets.UTF_8));
-            baos.write(textureBytes);
-            baos.write("\r\n".getBytes(StandardCharsets.UTF_8));
-
-            // End boundary
-            baos.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-        } catch (Exception e) {
-            return CompletableFuture.failedFuture(e);
-        }
+        String header = "--" + boundary + "\r\n"
+            + "Content-Disposition: form-data; name=\"variant\"\r\n\r\n" + variant + "\r\n"
+            + "--" + boundary + "\r\n"
+            + "Content-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\n"
+            + "Content-Type: image/png\r\n\r\n";
+        var body = BodyPublishers.concat(
+            BodyPublishers.ofString(header),
+            BodyPublishers.ofByteArray(textureBytes.clone()),
+            BodyPublishers.ofString("\r\n--" + boundary + "--\r\n")
+        );
 
         HttpRequest request = ContentManager.minecraftAccountRequest("minecraft/profile/skins", accessToken)
                 .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-                .POST(HttpRequest.BodyPublishers.ofByteArray(baos.toByteArray()))
+                .POST(body)
                 .build();
 
-        return ContentManager.HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenAccept(response -> {
-                    if (response.statusCode() == 401 || response.statusCode() == 403) {
-                        throw new RuntimeException("Unauthorized: Invalid or expired Minecraft session.");
-                    }
-                    if (response.statusCode() != 200 && response.statusCode() != 204) {
-                        throw new RuntimeException("Failed to upload skin: HTTP " + response.statusCode());
-                    }
-                });
+        return ContentManager.sendAccountChange(request, "upload skin");
     }
 
     public static CompletableFuture<Void> resetSkin(String accessToken) {
@@ -67,11 +47,6 @@ public final class MojangSkinManager {
                 .DELETE()
                 .build();
 
-        return ContentManager.HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.ofString())
-                .thenAccept(response -> {
-                    if (response.statusCode() != 200 && response.statusCode() != 204) {
-                        throw new RuntimeException("Failed to reset skin: HTTP " + response.statusCode());
-                    }
-                });
+        return ContentManager.sendAccountChange(request, "reset skin");
     }
 }
