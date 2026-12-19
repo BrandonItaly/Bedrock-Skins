@@ -26,7 +26,7 @@ def releaseVersion = "${minecraftVersion}-${mod_version}"
 publishMods {
     displayName = "[${hasNeoForge ? 'Fabric/NeoForge' : 'Fabric'}] ${releaseVersion}"
     version = "${releaseVersion}+${hasNeoForge ? 'fabric+neoforge' : 'fabric'}"
-    type = stage
+    type = delegate."${stage.toUpperCase(Locale.ROOT)}"
     changelog = changelogFile.exists() ? changelogFile.text :
         "## ${mod_name} ${mod_version}\n\nNo changelog available."
     file = universal.map {
@@ -64,7 +64,7 @@ tasks.named('publishMods') {
     dependsOn universal
     doFirst {
         if (!curseforgeProject && !modrinthProject) {
-            throw new GradleException('Set curseforge_id and/or modrinth_id to your F3 Backport project IDs in gradle.properties.')
+            throw new GradleException('Set curseforge_id and/or modrinth_id to your project IDs in gradle.properties.')
         }
     }
 }

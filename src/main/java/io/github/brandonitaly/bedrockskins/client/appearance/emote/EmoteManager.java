@@ -25,7 +25,6 @@ import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -93,24 +92,20 @@ public final class EmoteManager {
         byte[] data = emote.thumbnailData();
         if (data.length == 0) return;
         try {
-            NativeImage image = NativeImage.read(new ByteArrayInputStream(data));
-            int width = image.getWidth();
-            int height = image.getHeight();
             Identifier id = Identifier.fromNamespaceAndPath("bedrockskins",
                 "persona/emote_thumbnail/" + StringUtils.sanitize(emote.id()));
-            SkinTexture texture = new SkinTexture(() -> "persona_emote_thumbnail", image);
-            Runnable registerTask = () -> {
-                texture.upload();
-                texture.register(Minecraft.getInstance().getTextureManager(), id);
-                THUMBNAILS.put(emote.id(), new Thumbnail(id, width, height));
-            };
-            if (Minecraft.getInstance().isSameThread()) {
-                registerTask.run();
-            } else {
-                Minecraft.getInstance().execute(registerTask);
-            }
+            NativeImage image = NativeImage.read(data);
+            Minecraft minecraft = Minecraft.getInstance();
+            minecraft.execute(() -> {
+                try {
+                    SkinTexture.register(minecraft.getTextureManager(), id, () -> "persona_emote_thumbnail", image);
+                    THUMBNAILS.put(emote.id(), new Thumbnail(id, image.getWidth(), image.getHeight()));
+                } catch (RuntimeException e) {
+                    LOGGER.warn("Failed to register Persona emote thumbnail {}", emote.displayName(), e);
+                }
+            });
         } catch (Exception exception) {
-            LOGGER.warn("Failed to register Persona emote thumbnail {}", emote.displayName(), exception);
+            LOGGER.warn("Failed to load Persona emote thumbnail {}", emote.displayName(), exception);
         }
     }
 

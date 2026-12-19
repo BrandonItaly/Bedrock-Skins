@@ -1,5 +1,7 @@
 import groovy.json.JsonSlurper
 import groovy.json.JsonOutput
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 plugins {
     id "me.modmuss50.mod-publish-plugin" version "2.2.0" apply false
@@ -8,6 +10,8 @@ plugins {
 def loader = property("loom.platform")
 def isFabric = loader == "fabric"
 def isNeoForge = loader == "neoforge"
+def modmenuVer = findProperty('modmenu_version')
+def hasModMenu = isFabric && modmenuVer && modmenuVer != '[VERSIONED]'
 def unobfuscated = stonecutter.eval(stonecutter.current.version, ">=26.1")
 
 if (isFabric) {
@@ -45,8 +49,8 @@ if (isFabric) {
 
 repositories {
     mavenCentral()
-    maven { url "https://maven.neoforged.net/releases/" }
-    maven { url "https://maven.terraformersmc.com/" }
+    maven { url = "https://maven.neoforged.net/releases/" }
+    maven { url = "https://maven.terraformersmc.com/" }
     
     exclusiveContent {
         forRepository { maven { url = "https://api.modrinth.com/maven"; name = "Modrinth" } }
@@ -79,8 +83,7 @@ dependencies {
     addOptionalModrinthDep("factory_api_version", "nkTZHOLD")
     addOptionalModrinthDep("legacy4j_version", "gHvKJofA")
 
-    def modmenuVer = project.findProperty("modmenu_version") ?: ""
-    if (isFabric && modmenuVer && modmenuVer != "[VERSIONED]") {
+    if (hasModMenu) {
         add(unobfuscated ? 'implementation' : 'modImplementation', "com.terraformersmc:modmenu:${modmenuVer}")
     }
 }
@@ -135,18 +138,17 @@ processResources {
     ]
     
     inputs.properties(expandProps)
+    inputs.property('hasModMenu', hasModMenu)
 
     exclude 'META-INF/mods.toml'
     exclude isFabric ? 'META-INF/neoforge.mods.toml' : 'fabric.mod.json'
-    if (!isFabric) exclude "${mod_id}-fabric.mixins.json"
     filesMatching(descriptor) { expand expandProps }
     
     doLast {
         def fabricModJson = file("${outputs.files.asPath}/fabric.mod.json")
         if (fabricModJson.exists()) {
             def parsed = new JsonSlurper().parse(fabricModJson)
-            def modmenuVer = project.findProperty('modmenu_version')
-            if (!modmenuVer || modmenuVer == '[VERSIONED]') {
+            if (!hasModMenu) {
                 parsed.entrypoints.remove('modmenu')
             }
             if (parsed.contributors instanceof List) {
@@ -170,11 +172,9 @@ def buildJar = tasks.register('buildJar') {
     inputs.file(source)
     outputs.file(destination)
     doLast {
-        project.copy {
-            from source
-            into destination.get().asFile.parentFile
-            rename { destination.get().asFile.name }
-        }
+        def target = destination.get().asFile.toPath()
+        Files.createDirectories(target.parent)
+        Files.copy(source.get().asFile.toPath(), target, StandardCopyOption.REPLACE_EXISTING)
     }
 }
 tasks.named('assemble') { dependsOn buildJar }

@@ -17,26 +17,24 @@ rootProject.childProjects.values().findAll { it.name.endsWith('-fabric') }.each 
     def smokeDirectory = "universal-smoke/${minecraftVersion}"
     def fabricJarTask = minecraftVersion.startsWith('1.') ? 'remapJar' : 'jar'
 
+    def releaseOutput = layout.buildDirectory.file(providers.gradleProperty('mod_version').map {
+        "libs/${it}/BedrockSkins-${minecraftVersion}-${it}.jar"
+    })
     def universal = neoForge != null ? tasks.register("universalJar${suffix}", UniversalJar) {
         group = 'build'
         description = "Builds one Minecraft ${minecraftVersion} jar for Fabric and NeoForge."
         dependsOn "${fabric.path}:${fabricJarTask}", "${neoForge.path}:jar"
         fabricJar.set(providers.provider { fabric.tasks.named(fabricJarTask).get().archiveFile.get() })
         neoForgeJar.set(providers.provider { neoForge.tasks.named('jar').get().archiveFile.get() })
-        outputJar.set(layout.buildDirectory.file(providers.gradleProperty('mod_version').map {
-            "libs/${it}/BedrockSkins-${minecraftVersion}-${it}.jar"
-        }))
+        outputJar.set(releaseOutput)
     } : tasks.register("universalJar${suffix}", Copy) {
         group = 'build'
         description = "Builds one Minecraft ${minecraftVersion} jar for Fabric."
         dependsOn "${fabric.path}:${fabricJarTask}"
         from providers.provider { fabric.tasks.named(fabricJarTask).get().archiveFile.get() }
-        into layout.buildDirectory.dir(providers.gradleProperty('mod_version').map { "libs/${it}" })
-        rename { "BedrockSkins-${minecraftVersion}-${providers.gradleProperty('mod_version').get()}.jar" }
+        into releaseOutput.map { it.asFile.parentFile }
+        rename { releaseOutput.get().asFile.name }
     }
-    def releaseOutput = layout.buildDirectory.file(providers.gradleProperty('mod_version').map {
-        "libs/${it}/BedrockSkins-${minecraftVersion}-${it}.jar"
-    })
     allUniversal.configure { dependsOn universal }
     publishUniversal.configure { dependsOn "${fabric.path}:publishMods" }
 

@@ -8,43 +8,34 @@ import io.github.brandonitaly.bedrockskins.pack.editor.SkinManifestEditor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Comparator;
-import java.util.stream.Stream;
 
 public class ExternalAssetUtil {
 
-    /**
-     * Helper to load texture data directly from a LoadedSkin object.
-     */
     public static byte[] loadTextureData(LoadedSkin skin, Minecraft minecraft) {
-        if (skin == null || skin.texture == null) return new byte[0];
-        return loadTextureData(skin.texture, minecraft);
+        return loadTextureData(skin == null ? null : skin.texture, minecraft);
     }
 
-    /**
-     * Reads the raw byte array of a skin texture, supporting built-in, folder, and ZIP assets.
-     */
     public static byte[] loadTextureData(AssetSource src, Minecraft minecraft) {
         if (src == null) return new byte[0];
 
         try {
             return switch (src) {
-                case AssetSource.Resource(Identifier id) -> minecraft.getResourceManager().getResource(id).map(r -> {
-                    try (InputStream in = r.open()) { 
-                        return in.readAllBytes(); 
-                    } catch (Exception e) { return new byte[0]; }
-                }).orElse(new byte[0]);
+                case AssetSource.Resource(Identifier id) -> {
+                    try (InputStream in = minecraft.getResourceManager().open(id)) {
+                        yield in.readAllBytes();
+                    }
+                }
                 case AssetSource.File(String path) -> Files.readAllBytes(Path.of(path));
                 case AssetSource.Memory(byte[] data) -> data;
                 case AssetSource.Remote ignored -> new byte[0];
             };
-        } catch (Exception ignored) {}
-        return new byte[0];
+        } catch (Exception ignored) {
+            return new byte[0];
+        }
     }
 
     public static boolean deleteImportedSkinFiles(LoadedSkin skin) {

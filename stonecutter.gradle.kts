@@ -56,6 +56,7 @@ stonecutter parameters {
         }
 
         string(eval(current.version, ">26.2")) {
+            replace("TextureAtlasSprite", "UvMapping")
             replace("InputConstants.Type.KEYSYM", "InputConstants.Type.KEYBOARD")
             replace("GLFW.GLFW_KEY", "InputConstants.KEY")
         }

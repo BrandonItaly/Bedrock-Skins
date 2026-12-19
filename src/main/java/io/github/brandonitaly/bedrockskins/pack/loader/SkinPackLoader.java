@@ -48,21 +48,10 @@ public final class SkinPackLoader {
 
     private SkinPackLoader() {}
 
-    private static Identifier createIdentifier(String namespace, String path) {
-        return Identifier.fromNamespaceAndPath(namespace, path);
-    }
-
     private static Identifier parseAssetPath(String path) {
-        if (path == null || path.isEmpty()) return null;
-        int colonIndex = path.indexOf(':');
-        if (colonIndex > 0 && colonIndex < path.length() - 1) {
-            try {
-                return createIdentifier(path.substring(0, colonIndex), path.substring(colonIndex + 1));
-            } catch (Exception e) {
-                LOGGER.debug("Ignoring invalid asset identifier {}", path, e);
-            }
-        }
-        return null;
+        if (path == null) return null;
+        int colon = path.indexOf(':');
+        return colon > 0 && colon < path.length() - 1 ? Identifier.tryParse(path) : null;
     }
 
     // --- Public API ---
@@ -112,8 +101,10 @@ public final class SkinPackLoader {
 
     public static void releaseSkinAssets(SkinId id) {
         LoadedSkin skin = getLoadedSkin(id);
-        if (skin == null) return;
-        
+        if (skin != null) releaseAssets(skin);
+    }
+
+    private static void releaseAssets(LoadedSkin skin) {
         var tm = Minecraft.getInstance().getTextureManager();
         if (skin.identifier != null) {
             io.github.brandonitaly.bedrockskins.client.appearance.skin.HeadIconTextures.remove(skin.identifier);
@@ -190,7 +181,8 @@ public final class SkinPackLoader {
 
     public static void registerRemoteSkin(String key, String geometryJson, byte[] textureData, byte[] capeData, String hash) {
         SkinId idKey = SkinId.parse(key);
-        if (!validateRemoteData(textureData, geometryJson)) return;
+        if (idKey == null || textureData == null || textureData.length > 1_048_576
+                || geometryJson == null || geometryJson.length() > 1_048_576) return;
         String contentHash = (hash == null || hash.isEmpty())
             ? io.github.brandonitaly.bedrockskins.network.BedrockSkinsNetworking.computeHash(geometryJson, textureData, capeData) : hash;
         LoadedSkin previous = loadedSkins.get(idKey);
@@ -201,68 +193,36 @@ public final class SkinPackLoader {
             JsonObject geometryObject = JsonParser.parseString(geometryJson).getAsJsonObject();
 
             PersonaTexturePayload payload = PersonaTexturePayload.decode(textureData);
-            NativeImage img = NativeImage.read(new ByteArrayInputStream(payload.baseTexture()));
-            SkinTexture texture = null;
-            Identifier id = null;
-            
-            NativeImage capeImg = (capeData != null && capeData.length > 0) ? NativeImage.read(new ByteArrayInputStream(capeData)) : null;
-            SkinTexture capeTexture = null;
-            Identifier capeId = null;
-            
-            boolean success = false;
+            // Check PNG dimensions before allocating a native texture.
+            PersonaImages.read(payload.baseTexture());
+            var manager = Minecraft.getInstance().getTextureManager();
+            String suffix = "remote/" + StringUtils.sanitize(key) + "/" + contentHash;
+            Identifier id = Identifier.fromNamespaceAndPath("bedrockskins", "skins/" + suffix);
+            Identifier capeId = capeData != null && capeData.length > 0
+                ? Identifier.fromNamespaceAndPath("bedrockskins", "capes/" + suffix) : null;
+            LoadedSkin skin = new LoadedSkin(idKey, "Remote", "Remote", key, geometryObject,
+                AssetSource.Remote.INSTANCE, capeId == null ? null : AssetSource.Remote.INSTANCE, false);
+            skin.hash = contentHash;
+
             try {
-                texture = new SkinTexture(() -> "bedrock_skin_remote", img);
-                id = createIdentifier("bedrockskins", "skins/remote/" + StringUtils.sanitize(key) + "/" + contentHash);
-                texture.register(Minecraft.getInstance().getTextureManager(), id);
-
-                if (capeImg != null) {
-                    capeTexture = new SkinTexture(() -> "bedrock_cape_remote", capeImg);
-                    capeId = createIdentifier("bedrockskins", "capes/remote/" + StringUtils.sanitize(key) + "/" + contentHash);
-                    capeTexture.register(Minecraft.getInstance().getTextureManager(), capeId);
+                SkinTexture texture = SkinTexture.register(manager, id, () -> "bedrock_skin_remote",
+                    NativeImage.read(payload.baseTexture()));
+                skin.identifier = id;
+                if (capeId != null) {
+                    SkinTexture.register(manager, capeId, () -> "bedrock_cape_remote", NativeImage.read(capeData));
+                    skin.capeIdentifier = capeId;
                 }
-
-                // The object's ID must match its registry key: GUI previews and head
-                // portraits resolve geometry through LoadedSkin.skinId as well.
-                LoadedSkin ls = new LoadedSkin(idKey, "Remote", "Remote", key,
-                    geometryObject, AssetSource.Remote.INSTANCE,
-                    capeId != null ? AssetSource.Remote.INSTANCE : null,
-                    false);
-                ls.identifier = id;
-                ls.capeIdentifier = capeId;
-                ls.hash = contentHash;
                 AnimatedSkinTextures.register(id, texture, payload);
-                loadedSkins.put(idKey, ls);
-                if (previous != null) {
-                    var manager = Minecraft.getInstance().getTextureManager();
-                    if (previous.identifier != null) {
-                        io.github.brandonitaly.bedrockskins.client.appearance.skin.HeadIconTextures.remove(previous.identifier);
-                        AnimatedSkinTextures.remove(previous.identifier);
-                        SkinTexture.release(manager, previous.identifier);
-                    }
-                    if (previous.capeIdentifier != null) SkinTexture.release(manager, previous.capeIdentifier);
-                    io.github.brandonitaly.bedrockskins.client.render.model.BedrockModelManager.invalidate(idKey);
-                }
-                success = true;
-            } finally {
-                if (!success) {
-                    if (texture != null) {
-                        texture.close();
-                    } else {
-                        img.close();
-                    }
-                    if (id != null) {
-                        AnimatedSkinTextures.remove(id);
-                        SkinTexture.release(Minecraft.getInstance().getTextureManager(), id);
-                    }
-                    if (capeTexture != null) {
-                        capeTexture.close();
-                    } else if (capeImg != null) {
-                        capeImg.close();
-                    }
-                    if (capeId != null) {
-                        SkinTexture.release(Minecraft.getInstance().getTextureManager(), capeId);
-                    }
-                }
+            } catch (Exception e) {
+                releaseAssets(skin);
+                throw e;
+            }
+            loadedSkins.put(idKey, skin);
+            if (previous != null) {
+                if (id.equals(previous.identifier)) previous.identifier = null;
+                if (capeId != null && capeId.equals(previous.capeIdentifier)) previous.capeIdentifier = null;
+                releaseAssets(previous);
+                io.github.brandonitaly.bedrockskins.client.render.model.BedrockModelManager.invalidate(idKey);
             }
         } catch (Exception e) {
             LOGGER.warn("Failed to register remote skin {}", key, e);
@@ -272,7 +232,7 @@ public final class SkinPackLoader {
     // --- Loading Logic ---
 
     private static void loadVanillaGeometry(ResourceManager manager) {
-        manager.getResource(createIdentifier("bedrockskins", "skin_packs/vanilla/geometry.json")).ifPresent(res -> {
+        manager.getResource(Identifier.fromNamespaceAndPath("bedrockskins", "skin_packs/vanilla/geometry.json")).ifPresent(res -> {
             try (Reader r = new InputStreamReader(res.open(), StandardCharsets.UTF_8)) {
                 vanillaGeometryJson = JsonParser.parseReader(r).getAsJsonObject();
             } catch (Exception e) { 
@@ -307,7 +267,7 @@ public final class SkinPackLoader {
         manager.listResources("skin_packs", idt -> idt.getPath().endsWith("skins.json")).forEach((id, resource) -> {
             try {
                 String packPath = id.getPath().substring(0, id.getPath().lastIndexOf('/'));
-                Identifier geoId = createIdentifier(id.getNamespace(), packPath + "/geometry.json");
+                Identifier geoId = Identifier.fromNamespaceAndPath(id.getNamespace(), packPath + "/geometry.json");
                 
                 JsonObject geoJson = manager.getResource(geoId).map(res -> {
                     try (Reader r = new InputStreamReader(res.open(), StandardCharsets.UTF_8)) {
@@ -374,7 +334,7 @@ public final class SkinPackLoader {
     private static Identifier resolveInternalAsset(String path, String namespace, String packPath, ResourceManager manager) {
         if (path == null) return null;
         Identifier id = parseAssetPath(path);
-        if (id == null) id = createIdentifier(namespace, (packPath + "/" + path).toLowerCase(Locale.ROOT));
+        if (id == null) id = Identifier.fromNamespaceAndPath(namespace, (packPath + "/" + path).toLowerCase(Locale.ROOT));
         return manager.getResource(id).isPresent() ? id : null;
     }
 
@@ -422,51 +382,29 @@ public final class SkinPackLoader {
 
     private static void registerSkinAssets(LoadedSkin skin) {
         if (skin.identifier != null) return;
-        var tm = Minecraft.getInstance().getTextureManager();
-
-        NativeImage img = loadNativeImage(skin.texture);
-        if (img != null) {
-            SkinTexture texture = null;
-            try {
-                skin.identifier = createIdentifier("bedrockskins", "skins/" + skin.safePackName + "/" + skin.safeSkinName);
-                texture = new SkinTexture(() -> "bedrock_skin", img);
-                texture.register(tm, skin.identifier);
-            } catch (Exception e) {
-                LOGGER.warn("Failed to register skin texture for {}:{}", skin.serializeName, skin.skinDisplayName, e);
-                skin.identifier = null;
-                if (texture != null) {
-                    texture.close();
-                } else {
-                    img.close();
-                }
-            }
-        }
-
+        skin.identifier = registerAsset(skin, skin.texture, "skin");
         if (skin.capeIdentifier == null && skin.cape != null) {
-            NativeImage capeImg = loadNativeImage(skin.cape);
-            if (capeImg != null) {
-                SkinTexture texture = null;
-                try {
-                    skin.capeIdentifier = createIdentifier("bedrockskins", "capes/" + skin.safePackName + "/" + skin.safeSkinName);
-                    texture = new SkinTexture(() -> "bedrock_cape", capeImg);
-                    texture.register(tm, skin.capeIdentifier);
-                } catch (Exception e) {
-                    LOGGER.warn("Failed to register cape texture for {}:{}", skin.serializeName, skin.skinDisplayName, e);
-                    skin.capeIdentifier = null;
-                    if (texture != null) {
-                        texture.close();
-                    } else {
-                        capeImg.close();
-                    }
-                }
-            }
+            skin.capeIdentifier = registerAsset(skin, skin.cape, "cape");
+        }
+    }
+
+    private static Identifier registerAsset(LoadedSkin skin, AssetSource source, String kind) {
+        try {
+            Identifier id = Identifier.fromNamespaceAndPath("bedrockskins", kind + "s/" + skin.safePackName + "/" + skin.safeSkinName);
+            NativeImage image = loadNativeImage(source);
+            if (image == null) return null;
+            SkinTexture.register(Minecraft.getInstance().getTextureManager(), id, () -> "bedrock_" + kind, image);
+            return id;
+        } catch (Exception e) {
+            LOGGER.warn("Failed to register {} texture for {}", kind, skin.skinId, e);
+            return null;
         }
     }
 
     private static NativeImage loadNativeImage(AssetSource source) {
         byte[] data = ExternalAssetUtil.loadTextureData(source, Minecraft.getInstance());
         try {
-            return data.length > 0 ? NativeImage.read(new ByteArrayInputStream(data)) : null;
+            return data.length > 0 ? NativeImage.read(data) : null;
         } catch (IOException e) {
             LOGGER.warn("Failed to load native image from {}", source, e);
             return null;
@@ -491,7 +429,7 @@ public final class SkinPackLoader {
 
     private static void loadInternalTranslations(ResourceManager manager, String namespace, String packPath) {
         for (String lang : new LinkedHashSet<>(Arrays.asList(getClientLanguage(), "en_us"))) {
-            manager.getResource(createIdentifier(namespace, packPath + "/texts/" + lang + ".lang")).ifPresent(res -> {
+            manager.getResource(Identifier.fromNamespaceAndPath(namespace, packPath + "/texts/" + lang + ".lang")).ifPresent(res -> {
                 try (InputStream is = res.open()) {
                     parseTranslationStream(is, translations.computeIfAbsent(lang, k -> new ConcurrentHashMap<>()));
                 } catch (Exception e) {
@@ -516,7 +454,7 @@ public final class SkinPackLoader {
     }
 
     private static void loadPackOrder(ResourceManager manager) {
-        manager.getResource(createIdentifier("bedrockskins", "order_overrides.json")).ifPresent(res -> {
+        manager.getResource(Identifier.fromNamespaceAndPath("bedrockskins", "order_overrides.json")).ifPresent(res -> {
             try (Reader r = new InputStreamReader(res.open(), StandardCharsets.UTF_8)) {
                 packOrder = PACK_ORDER_CODEC.parse(JsonOps.INSTANCE, JsonParser.parseReader(r))
                     .resultOrPartial(msg -> LOGGER.warn("Failed to decode pack order: {}", msg))
@@ -580,9 +518,9 @@ public final class SkinPackLoader {
     }
 
     private static Identifier findResourcePackIcon(String namespace, String packPath, ResourceManager manager) {
-        Identifier icon = createIdentifier(namespace, packPath + "/pack.png");
+        Identifier icon = Identifier.fromNamespaceAndPath(namespace, packPath + "/pack.png");
         if (manager.getResource(icon).isPresent()) return icon;
-        icon = createIdentifier(namespace, packPath + "/pack_icon.png");
+        icon = Identifier.fromNamespaceAndPath(namespace, packPath + "/pack_icon.png");
         return manager.getResource(icon).isPresent() ? icon : null;
     }
 
@@ -590,8 +528,8 @@ public final class SkinPackLoader {
         NativeImage image = loadNativeImage(source);
         if (image == null) return;
 
-        Identifier id = createIdentifier("bedrockskins", "pack_icons/" + StringUtils.sanitize(packId));
-        new SkinTexture(() -> "bedrock_pack_icon", image).register(Minecraft.getInstance().getTextureManager(), id);
+        Identifier id = Identifier.fromNamespaceAndPath("bedrockskins", "pack_icons/" + StringUtils.sanitize(packId));
+        SkinTexture.register(Minecraft.getInstance().getTextureManager(), id, () -> "bedrock_pack_icon", image);
         dynamicPackIcons.add(id);
         packIconsByPackId.put(packId, id);
     }
@@ -607,14 +545,6 @@ public final class SkinPackLoader {
             LOGGER.debug("Failed to resolve client language; using en_us", e);
             return "en_us";
         }
-    }
-
-    private static boolean validateRemoteData(byte[] data, String geo) {
-        if (data == null || data.length > 1_048_576 || geo == null || geo.length() > 1_048_576) return false;
-        try {
-            PersonaImages.read(PersonaTexturePayload.decode(data).baseTexture());
-            return true;
-        } catch (java.io.IOException | RuntimeException exception) { return false; }
     }
 
     private static boolean hasUpsideDownAnimation(SkinEntry entry) {

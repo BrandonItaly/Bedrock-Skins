@@ -54,28 +54,14 @@ public final class SkinManager {
     }
 
     static Identifier resolveCape(LoadedSkin loadedSkin, boolean isLocalPlayer, SkinId capeOverrideId, Identifier accountCapeOverride) {
-        Identifier customCapeId = null;
-
-        // 1. Explicit custom skin pack cape override (local player only)
         if (isLocalPlayer && capeOverrideId != null && !capeOverrideId.equals(CAPE_NONE_SKIN_ID)) {
             var capeSkin = SkinPackLoader.getLoadedSkin(capeOverrideId);
-            if (capeSkin != null && capeSkin.capeIdentifier != null) {
-                customCapeId = capeSkin.capeIdentifier;
-            }
+            if (capeSkin != null && capeSkin.capeIdentifier != null) return capeSkin.capeIdentifier;
         }
 
-        // 2. Bedrock skin's default built-in cape
         boolean ignoreBuiltIn = isLocalPlayer && CAPE_NONE_SKIN_ID.equals(capeOverrideId);
-        if (!ignoreBuiltIn && customCapeId == null && loadedSkin != null && loadedSkin.capeIdentifier != null) {
-            customCapeId = loadedSkin.capeIdentifier;
-        }
-
-        // 3. Local Mojang account cape override (local player only)
-        if (customCapeId == null && isLocalPlayer && accountCapeOverride != null) {
-            return accountCapeOverride.equals(CAPE_NONE) ? CAPE_NONE : accountCapeOverride;
-        }
-
-        return customCapeId;
+        if (!ignoreBuiltIn && loadedSkin != null && loadedSkin.capeIdentifier != null) return loadedSkin.capeIdentifier;
+        return isLocalPlayer ? accountCapeOverride : null;
     }
 
     public static PlayerSkin applySkinOverrides(UUID playerId, PlayerSkin original) {
@@ -117,12 +103,13 @@ public final class SkinManager {
             }
         }
 
+        if (!modified) return original;
         var model = loadedSkin != null
             ? (MojangSkinManager.isSkinSlim(loadedSkin)
                 ? net.minecraft.world.entity.player.PlayerModelType.SLIM
                 : net.minecraft.world.entity.player.PlayerModelType.WIDE)
             : original.model();
-        return modified ? new PlayerSkin(body, cape, elytra, model, original.secure()) : original;
+        return new PlayerSkin(body, cape, elytra, model, original.secure());
     }
 
     public static ClientAsset.Texture resolveCapeElytra(ClientAsset.Texture cape, ClientAsset.Texture originalElytra) {

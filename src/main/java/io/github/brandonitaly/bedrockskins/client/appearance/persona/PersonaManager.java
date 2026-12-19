@@ -5,7 +5,6 @@ import io.github.brandonitaly.bedrockskins.client.appearance.skin.ClientSkinSync
 import io.github.brandonitaly.bedrockskins.client.persistence.StateManager;
 import io.github.brandonitaly.bedrockskins.client.render.model.BedrockPlayerModel;
 import io.github.brandonitaly.bedrockskins.network.BedrockSkinsNetworking;
-import io.github.brandonitaly.bedrockskins.pack.loader.SkinPackLoader;
 import io.github.brandonitaly.bedrockskins.pack.model.AssetSource;
 import io.github.brandonitaly.bedrockskins.pack.model.LoadedCosmetic;
 import io.github.brandonitaly.bedrockskins.pack.persona.PersonaCatalog;
@@ -19,7 +18,6 @@ import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -173,64 +171,29 @@ public final class PersonaManager {
             boolean includeLeft = side.includesLeft();
             boolean includeRight = side.includesRight();
             Set<String> zones = cosmetic.zones;
-            if (zones != null) {
-                if (zones.contains("head")) {
-                    head = true;
-                    hat = true;
-                }
-                if (zones.contains("head_clothing") || zones.contains("over_hair")) {
-                    hat = true;
-                }
-                if (zones.contains("body")) {
-                    body = true;
-                    jacket = true;
-                }
-                if (zones.contains("body_clothing")) {
-                    jacket = true;
-                }
-                if (includeRight && zones.contains("right_arm")) {
-                    rightArm = true;
-                    rightSleeve = true;
-                }
-                if (includeRight && zones.contains("right_arm_clothing")) {
-                    rightSleeve = true;
-                }
-                if (includeLeft && zones.contains("left_arm")) {
-                    leftArm = true;
-                    leftSleeve = true;
-                }
-                if (includeLeft && zones.contains("left_arm_clothing")) {
-                    leftSleeve = true;
-                }
-                if (includeRight && zones.contains("right_leg")) {
-                    rightLeg = true;
-                    rightPants = true;
-                }
-                if (includeRight && zones.contains("right_leg_clothing")) {
-                    rightPants = true;
-                }
-                if (includeLeft && zones.contains("left_leg")) {
-                    leftLeg = true;
-                    leftPants = true;
-                }
-                if (includeLeft && zones.contains("left_leg_clothing")) {
-                    leftPants = true;
-                }
+            boolean arms = "persona_arms".equals(cosmetic.type);
+            head |= zones.contains("head");
+            hat |= zones.contains("head_clothing") || zones.contains("over_hair");
+            body |= zones.contains("body");
+            jacket |= zones.contains("body_clothing");
+            if (includeRight) {
+                rightArm |= arms || zones.contains("right_arm");
+                rightSleeve |= zones.contains("right_arm_clothing");
+                rightLeg |= zones.contains("right_leg");
+                rightPants |= zones.contains("right_leg_clothing");
             }
-
-            if ("persona_arms".equals(cosmetic.type)) {
-                if (includeRight) {
-                    rightArm = true;
-                    rightSleeve = true;
-                }
-                if (includeLeft) {
-                    leftArm = true;
-                    leftSleeve = true;
-                }
+            if (includeLeft) {
+                leftArm |= arms || zones.contains("left_arm");
+                leftSleeve |= zones.contains("left_arm_clothing");
+                leftLeg |= zones.contains("left_leg");
+                leftPants |= zones.contains("left_leg_clothing");
             }
         }
 
-        return new Occlusion(head, hat, body, jacket, rightArm, rightSleeve, leftArm, leftSleeve, rightLeg, rightPants, leftLeg, leftPants);
+        // Hiding a body part also hides its outer layer, but clothing can hide only the outer layer.
+        return new Occlusion(head, head || hat, body, body || jacket,
+            rightArm, rightArm || rightSleeve, leftArm, leftArm || leftSleeve,
+            rightLeg, rightLeg || rightPants, leftLeg, leftLeg || leftPants);
     }
 
     public static Collection<LoadedCosmetic> localEquipped() {
