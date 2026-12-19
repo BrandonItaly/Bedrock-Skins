@@ -55,6 +55,20 @@ public final class SkinTexture implements AutoCloseable {
         //?}
     }
 
+    /** Takes ownership of the image even when texture creation or registration fails. */
+    public static SkinTexture register(TextureManager manager, Identifier id, Supplier<String> name, NativeImage image) {
+        SkinTexture texture = null;
+        try {
+            texture = new SkinTexture(name, image);
+            texture.register(manager, id);
+            return texture;
+        } catch (RuntimeException e) {
+            if (texture == null) image.close();
+            else texture.close();
+            throw e;
+        }
+    }
+
     public void register(TextureManager manager, Identifier id) {
         //? if >=26.4 {
         /*upload();

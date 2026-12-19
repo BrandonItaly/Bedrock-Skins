@@ -45,6 +45,8 @@ public final class AnimatedSkinTextures {
             Animation animation = new Animation(texture, regions);
             apply(animation, System.nanoTime());
             ANIMATIONS.put(id, animation);
+        } else {
+            ANIMATIONS.remove(id);
         }
     }
 
@@ -52,6 +54,7 @@ public final class AnimatedSkinTextures {
     public static void clear() { ANIMATIONS.clear(); }
 
     public static void tick() {
+        if (ANIMATIONS.isEmpty()) return;
         long now = System.nanoTime();
         long frame = now / 50_000_000L;
         if (lastFrame == frame) return;

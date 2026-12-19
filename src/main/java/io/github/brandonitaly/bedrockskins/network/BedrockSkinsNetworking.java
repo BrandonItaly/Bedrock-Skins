@@ -1,7 +1,9 @@
 package io.github.brandonitaly.bedrockskins.network;
 
 import io.github.brandonitaly.bedrockskins.pack.model.SkinId;
+import io.netty.buffer.ByteBuf;
 import io.netty.handler.codec.DecoderException;
+import io.netty.handler.codec.EncoderException;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -13,11 +15,11 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.HexFormat;
-import java.util.UUID;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 
@@ -34,12 +36,8 @@ public final class BedrockSkinsNetworking {
     private static final StreamCodec<RegistryFriendlyByteBuf, SkinId> OPTIONAL_SKIN_ID_CODEC = new StreamCodec<>() {
         @Override
         public void encode(RegistryFriendlyByteBuf buf, SkinId skinId) {
-            if (skinId == null) {
-                buf.writeBoolean(false);
-            } else {
-                buf.writeBoolean(true);
-                buf.writeUtf(skinId.toString(), 256);
-            }
+            buf.writeBoolean(skinId != null);
+            if (skinId != null) buf.writeUtf(skinId.toString(), 256);
         }
 
         @Override
@@ -53,26 +51,25 @@ public final class BedrockSkinsNetworking {
         @Override
         public void encode(RegistryFriendlyByteBuf buf, String string) {
             if (string == null || string.isEmpty()) {
-                buf.writeByteArray(new byte[0]);
+                buf.writeByteArray(EMPTY_BYTES);
                 return;
             }
             byte[] geometryBytes = string.getBytes(StandardCharsets.UTF_8);
-            if (geometryBytes.length > 1_048_576) throw new io.netty.handler.codec.EncoderException("Geometry JSON too large");
+            if (geometryBytes.length > 1_048_576) throw new EncoderException("Geometry JSON too large");
             try {
                 ByteArrayOutputStream baos = new ByteArrayOutputStream(1024);
                 try (GZIPOutputStream gzip = new GZIPOutputStream(baos)) {
                     gzip.write(geometryBytes);
                 }
-                if (baos.size() > 262_144) throw new io.netty.handler.codec.EncoderException("Compressed geometry too large");
+                if (baos.size() > 262_144) throw new EncoderException("Compressed geometry too large");
                 buf.writeByteArray(baos.toByteArray());
             } catch (IOException e) {
-                buf.writeByteArray(new byte[0]);
+                buf.writeByteArray(EMPTY_BYTES);
             }
         }
 
         @Override
         public String decode(RegistryFriendlyByteBuf buf) {
-            // Read bounded compressed geometry
             byte[] bytes = buf.readByteArray(262_144);
             if (bytes.length == 0) return "";
             
@@ -97,17 +94,15 @@ public final class BedrockSkinsNetworking {
             UUIDUtil.STREAM_CODEC, SkinUpdatePayload::uuid,
             OPTIONAL_SKIN_ID_CODEC, SkinUpdatePayload::skinId,
             COMPRESSED_GEOMETRY_CODEC, SkinUpdatePayload::geometry,
-            ByteBufCodecs.byteArray(1048576), SkinUpdatePayload::textureData,
-            ByteBufCodecs.byteArray(262144), SkinUpdatePayload::capeData,
+            ByteBufCodecs.byteArray(1_048_576), SkinUpdatePayload::textureData,
+            ByteBufCodecs.byteArray(262_144), SkinUpdatePayload::capeData,
             SkinUpdatePayload::new
         );
 
-        public SkinUpdatePayload(UUID uuid, SkinId skinId, String geometry, byte[] textureData, byte[] capeData) {
-            this.uuid = uuid;
-            this.skinId = skinId;
-            this.geometry = nullToEmpty(geometry);
-            this.textureData = nullToEmpty(textureData);
-            this.capeData = nullToEmpty(capeData);
+        public SkinUpdatePayload {
+            geometry = nullToEmpty(geometry);
+            textureData = nullToEmpty(textureData);
+            capeData = nullToEmpty(capeData);
         }
 
         @Override
@@ -121,33 +116,22 @@ public final class BedrockSkinsNetworking {
         public static final StreamCodec<RegistryFriendlyByteBuf, SetSkinPayload> CODEC = StreamCodec.composite(
             OPTIONAL_SKIN_ID_CODEC, SetSkinPayload::skinId,
             COMPRESSED_GEOMETRY_CODEC, SetSkinPayload::geometry,
-            ByteBufCodecs.byteArray(1048576), SetSkinPayload::textureData,
-            ByteBufCodecs.byteArray(262144), SetSkinPayload::capeData,
+            ByteBufCodecs.byteArray(1_048_576), SetSkinPayload::textureData,
+            ByteBufCodecs.byteArray(262_144), SetSkinPayload::capeData,
             SetSkinPayload::new
         );
 
-        public SetSkinPayload(SkinId skinId, String geometry, byte[] textureData, byte[] capeData) {
-            this.skinId = skinId;
-            this.geometry = nullToEmpty(geometry);
-            this.textureData = nullToEmpty(textureData);
-            this.capeData = nullToEmpty(capeData);
+        public SetSkinPayload {
+            geometry = nullToEmpty(geometry);
+            textureData = nullToEmpty(textureData);
+            capeData = nullToEmpty(capeData);
         }
 
         @Override
         public CustomPacketPayload.Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
-    private static final StreamCodec<RegistryFriendlyByteBuf, String> HASH_CODEC = new StreamCodec<>() {
-        @Override
-        public void encode(RegistryFriendlyByteBuf buf, String hash) {
-            buf.writeUtf(hash == null ? "" : hash, 256);
-        }
-
-        @Override
-        public String decode(RegistryFriendlyByteBuf buf) {
-            return buf.readUtf(256);
-        }
-    };
+    private static final StreamCodec<ByteBuf, String> HASH_CODEC = ByteBufCodecs.stringUtf8(256);
 
     public static String computeHash(String geometry, byte[] textureData) {
         return computeHash(geometry, textureData, null);
@@ -181,10 +165,8 @@ public final class BedrockSkinsNetworking {
             SkinAnnouncePayload::new
         );
 
-        public SkinAnnouncePayload(UUID uuid, SkinId skinId, String hash) {
-            this.uuid = uuid;
-            this.skinId = skinId;
-            this.hash = nullToEmpty(hash);
+        public SkinAnnouncePayload {
+            hash = nullToEmpty(hash);
         }
 
         @Override
@@ -200,8 +182,8 @@ public final class BedrockSkinsNetworking {
             RequestSkinDataPayload::new
         );
 
-        public RequestSkinDataPayload(String hash) {
-            this.hash = nullToEmpty(hash);
+        public RequestSkinDataPayload {
+            hash = nullToEmpty(hash);
         }
 
         @Override
@@ -224,16 +206,17 @@ public final class BedrockSkinsNetworking {
     }
 
     private static void writeCosmetics(RegistryFriendlyByteBuf buf, List<CosmeticData> cosmetics) {
-        List<CosmeticData> safe = cosmetics == null ? List.of() : cosmetics;
-        buf.writeVarInt(Math.min(safe.size(), 32));
-        for (int i = 0; i < Math.min(safe.size(), 32); i++) {
-            CosmeticData cosmetic = safe.get(i);
+        int count = Math.min(cosmetics.size(), 32);
+        buf.writeVarInt(count);
+        for (int i = 0; i < count; i++) {
+            CosmeticData cosmetic = cosmetics.get(i);
             buf.writeUtf(cosmetic.id(), 128);
             buf.writeUtf(cosmetic.type(), 64);
             buf.writeUtf(cosmetic.name(), 128);
-            List<String> zones = cosmetic.zones().stream().limit(32).toList();
-            buf.writeVarInt(zones.size());
-            for (String zone : zones) buf.writeUtf(zone, 64);
+            int zoneCount = Math.min(cosmetic.zones().size(), 32);
+            buf.writeVarInt(zoneCount);
+            var zones = cosmetic.zones().iterator();
+            for (int j = 0; j < zoneCount; j++) buf.writeUtf(zones.next(), 64);
             COMPRESSED_GEOMETRY_CODEC.encode(buf, cosmetic.geometry());
             COMPRESSED_GEOMETRY_CODEC.encode(buf, cosmetic.slimGeometry());
             buf.writeByteArray(cosmetic.textureData());
@@ -261,45 +244,44 @@ public final class BedrockSkinsNetworking {
         return List.copyOf(result);
     }
 
+    private static final StreamCodec<RegistryFriendlyByteBuf, List<CosmeticData>> COSMETICS_CODEC =
+        StreamCodec.of(BedrockSkinsNetworking::writeCosmetics, BedrockSkinsNetworking::readCosmetics);
+
     public record SetCosmeticsPayload(List<CosmeticData> cosmetics) implements CustomPacketPayload {
         public static final Type<SetCosmeticsPayload> ID = new Type<>(Identifier.fromNamespaceAndPath("bedrockskins", "set_cosmetics"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, SetCosmeticsPayload> CODEC = new StreamCodec<>() {
-            @Override public void encode(RegistryFriendlyByteBuf buf, SetCosmeticsPayload value) { writeCosmetics(buf, value.cosmetics()); }
-            @Override public SetCosmeticsPayload decode(RegistryFriendlyByteBuf buf) { return new SetCosmeticsPayload(readCosmetics(buf)); }
-        };
+        public static final StreamCodec<RegistryFriendlyByteBuf, SetCosmeticsPayload> CODEC = StreamCodec.composite(
+            COSMETICS_CODEC, SetCosmeticsPayload::cosmetics,
+            SetCosmeticsPayload::new
+        );
         public SetCosmeticsPayload { cosmetics = cosmetics == null ? List.of() : List.copyOf(cosmetics); }
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
     public record CosmeticsUpdatePayload(UUID uuid, List<CosmeticData> cosmetics) implements CustomPacketPayload {
         public static final Type<CosmeticsUpdatePayload> ID = new Type<>(Identifier.fromNamespaceAndPath("bedrockskins", "cosmetics_update"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, CosmeticsUpdatePayload> CODEC = new StreamCodec<>() {
-            @Override public void encode(RegistryFriendlyByteBuf buf, CosmeticsUpdatePayload value) {
-                UUIDUtil.STREAM_CODEC.encode(buf, value.uuid());
-                writeCosmetics(buf, value.cosmetics());
-            }
-            @Override public CosmeticsUpdatePayload decode(RegistryFriendlyByteBuf buf) {
-                return new CosmeticsUpdatePayload(UUIDUtil.STREAM_CODEC.decode(buf), readCosmetics(buf));
-            }
-        };
+        public static final StreamCodec<RegistryFriendlyByteBuf, CosmeticsUpdatePayload> CODEC = StreamCodec.composite(
+            UUIDUtil.STREAM_CODEC, CosmeticsUpdatePayload::uuid,
+            COSMETICS_CODEC, CosmeticsUpdatePayload::cosmetics,
+            CosmeticsUpdatePayload::new
+        );
         public CosmeticsUpdatePayload { cosmetics = cosmetics == null ? List.of() : List.copyOf(cosmetics); }
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 
+    private static final StreamCodec<ByteBuf, String> EMOTE_TEXT =
+        ByteBufCodecs.stringUtf8(128).map(value -> value, BedrockSkinsNetworking::nullToEmpty);
+
     public record PlayEmotePayload(String id, String name, String animationName,
                                    String animation, float duration) implements CustomPacketPayload {
         public static final Type<PlayEmotePayload> ID = new Type<>(Identifier.fromNamespaceAndPath("bedrockskins", "play_emote"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, PlayEmotePayload> CODEC = new StreamCodec<>() {
-            @Override public void encode(RegistryFriendlyByteBuf buf, PlayEmotePayload value) {
-                buf.writeUtf(nullToEmpty(value.id()), 128); buf.writeUtf(nullToEmpty(value.name()), 128);
-                buf.writeUtf(nullToEmpty(value.animationName()), 128);
-                COMPRESSED_GEOMETRY_CODEC.encode(buf, value.animation()); buf.writeFloat(value.duration());
-            }
-            @Override public PlayEmotePayload decode(RegistryFriendlyByteBuf buf) {
-                return new PlayEmotePayload(buf.readUtf(128), buf.readUtf(128), buf.readUtf(128),
-                    COMPRESSED_GEOMETRY_CODEC.decode(buf), buf.readFloat());
-            }
-        };
+        public static final StreamCodec<RegistryFriendlyByteBuf, PlayEmotePayload> CODEC = StreamCodec.composite(
+            EMOTE_TEXT, PlayEmotePayload::id,
+            EMOTE_TEXT, PlayEmotePayload::name,
+            EMOTE_TEXT, PlayEmotePayload::animationName,
+            COMPRESSED_GEOMETRY_CODEC, PlayEmotePayload::animation,
+            ByteBufCodecs.FLOAT, PlayEmotePayload::duration,
+            PlayEmotePayload::new
+        );
         public boolean isStop() { return STOP_EMOTE_ID.equals(id); }
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
@@ -307,16 +289,15 @@ public final class BedrockSkinsNetworking {
     public record EmoteUpdatePayload(UUID uuid, String id, String name, String animationName,
                                      String animation, float duration) implements CustomPacketPayload {
         public static final Type<EmoteUpdatePayload> ID = new Type<>(Identifier.fromNamespaceAndPath("bedrockskins", "emote_update"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, EmoteUpdatePayload> CODEC = new StreamCodec<>() {
-            @Override public void encode(RegistryFriendlyByteBuf buf, EmoteUpdatePayload value) {
-                UUIDUtil.STREAM_CODEC.encode(buf, value.uuid());
-                PlayEmotePayload.CODEC.encode(buf, new PlayEmotePayload(value.id(), value.name(), value.animationName(), value.animation(), value.duration()));
-            }
-            @Override public EmoteUpdatePayload decode(RegistryFriendlyByteBuf buf) {
-                UUID uuid = UUIDUtil.STREAM_CODEC.decode(buf); PlayEmotePayload value = PlayEmotePayload.CODEC.decode(buf);
-                return new EmoteUpdatePayload(uuid, value.id(), value.name(), value.animationName(), value.animation(), value.duration());
-            }
-        };
+        public static final StreamCodec<RegistryFriendlyByteBuf, EmoteUpdatePayload> CODEC = StreamCodec.composite(
+            UUIDUtil.STREAM_CODEC, EmoteUpdatePayload::uuid,
+            EMOTE_TEXT, EmoteUpdatePayload::id,
+            EMOTE_TEXT, EmoteUpdatePayload::name,
+            EMOTE_TEXT, EmoteUpdatePayload::animationName,
+            COMPRESSED_GEOMETRY_CODEC, EmoteUpdatePayload::animation,
+            ByteBufCodecs.FLOAT, EmoteUpdatePayload::duration,
+            EmoteUpdatePayload::new
+        );
         @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     }
 }

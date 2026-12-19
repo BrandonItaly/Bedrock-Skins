@@ -6,6 +6,7 @@ import io.github.brandonitaly.bedrockskins.pack.StringUtils;
 import io.github.brandonitaly.bedrockskins.pack.persona.PersonaTexturePayload;
 import io.github.brandonitaly.bedrockskins.pack.persona.PersonaAnimationClock;
 import io.github.brandonitaly.bedrockskins.pack.persona.BlinkAnimation;
+import io.github.brandonitaly.bedrockskins.pack.persona.PersonaColors;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
@@ -13,7 +14,7 @@ import io.github.brandonitaly.bedrockskins.client.render.texture.SkinTexture;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 
-import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -34,26 +35,22 @@ final class PersonaTextureManager {
 
     static Identifier texture(LoadedCosmetic cosmetic, int color) {
         if (cosmetic == null) return null;
+        ManagedTexture variant = variant(cosmetic, color);
+        return variant == null ? cosmetic.textureIdentifier : variant.id;
+    }
+
+    private static ManagedTexture variant(LoadedCosmetic cosmetic, int color) {
+        if (!(cosmetic.texture instanceof AssetSource.Memory memory)) return null;
         int effectiveColor = cosmetic.tintable ? color & 0xFFFFFF : cosmetic.defaultTintColor;
         VariantKey key = new VariantKey(cosmetic.id, effectiveColor);
         ManagedTexture existing = TEXTURES.get(key);
-        if (existing != null) return existing.id;
-        if (!(cosmetic.texture instanceof AssetSource.Memory memory)) return cosmetic.textureIdentifier;
-        ManagedTexture created = create(cosmetic, key, memory.data());
-        if (created == null) return cosmetic.textureIdentifier;
-        ManagedTexture raced = TEXTURES.putIfAbsent(key, created);
-        if (raced != null) {
-            created.closeAndRelease();
-            return raced.id;
-        }
-        return created.id;
+        if (existing != null) return existing;
+        return TEXTURES.computeIfAbsent(key, k -> create(cosmetic, k, memory.data()));
     }
 
     static void prepare(LoadedCosmetic cosmetic, int color) {
         if (cosmetic == null) return;
-        texture(cosmetic, color);
-        ManagedTexture animation = TEXTURES.get(new VariantKey(cosmetic.id,
-            cosmetic.tintable ? color & 0xFFFFFF : cosmetic.defaultTintColor));
+        ManagedTexture animation = variant(cosmetic, color);
         if (animation == null || animation.regions.isEmpty()) return;
         long now = System.nanoTime();
         long animationTick = now / 50_000_000L;
@@ -66,7 +63,7 @@ final class PersonaTextureManager {
         for (int i = 0; i < animation.regions.size(); i++) {
             AnimatedRegion region = animation.regions.get(i);
             int frame = region.expression == 1 ? animation.blink.frame(now, region.frameCount)
-                : (int) Math.floorMod(linearFrame, region.frameCount);
+                : Math.floorMod(linearFrame, region.frameCount);
             changed |= animation.frames[i] != frame;
             animation.frames[i] = frame;
         }
@@ -96,62 +93,59 @@ final class PersonaTextureManager {
     }
 
     private static ManagedTexture create(LoadedCosmetic cosmetic, VariantKey key, byte[] data) {
+        List<AnimatedRegion> regions = new ArrayList<>();
+        NativeImage atlas = null;
+        SkinTexture texture = null;
         try {
             PersonaTexturePayload payload = PersonaTexturePayload.decode(data);
-            NativeImage base = read(payload.baseTexture());
-            NativeImage target = new NativeImage(base.getWidth(), base.getHeight(), false);
-            NativeImage mask = payload.tintMask().length == 0 ? null : read(payload.tintMask());
-            if (mask != null && (mask.getWidth() != base.getWidth() || mask.getHeight() != base.getHeight())) {
-                mask.close();
-                mask = null;
-            }
-            Identifier id = textureId(cosmetic, key.color);
-            SkinTexture texture = new SkinTexture(() -> "persona_cosmetic", target);
-            texture.register(Minecraft.getInstance().getTextureManager(), id);
-
-            List<AnimatedRegion> regions = new ArrayList<>();
-            for (PersonaTexturePayload.AnimationRegion region : payload.animations()) {
-                NativeImage source = read(region.textureStrip());
-                NativeImage tinted = new NativeImage(source.getWidth(), source.getHeight(), false);
-                NativeImage stripMask = region.tintMaskStrip().length == 0 ? null : read(region.tintMaskStrip());
-                if (region.atlasX() + region.width() > target.getWidth()
-                        || region.atlasY() + region.frameHeight() > target.getHeight()
-                        || region.width() > source.getWidth()
-                        || region.frameHeight() * region.frameCount() > source.getHeight()) {
-                    source.close();
-                    tinted.close();
-                    if (stripMask != null) stripMask.close();
-                    throw new IllegalArgumentException("Persona animation region exceeds its texture bounds");
-                }
+            atlas = readTinted(payload.baseTexture(), payload.tintMask(), payload.tintBaseColor(), key.color);
+            for (var region : payload.animations()) {
+                NativeImage strip = readTinted(region.textureStrip(), region.tintMaskStrip(), payload.tintBaseColor(), key.color);
                 regions.add(new AnimatedRegion(region.atlasX(), region.atlasY(), region.width(),
-                    region.frameHeight(), region.frameCount(), region.expression(), source, stripMask, tinted));
+                    region.frameHeight(), region.frameCount(), region.expression(), strip));
+                if ((long) region.atlasX() + region.width() > atlas.getWidth()
+                        || (long) region.atlasY() + region.frameHeight() > atlas.getHeight()
+                        || region.width() > strip.getWidth()
+                        || (long) region.frameHeight() * region.frameCount() > strip.getHeight()) {
+                    throw new IOException("Persona animation region exceeds its texture bounds");
+                }
             }
 
-            ManagedTexture result = new ManagedTexture(id, texture, base, mask,
-                payload.tintBaseColor(), regions);
-            result.applyTint(key.color);
+            Identifier id = textureId(cosmetic, key.color);
+            texture = new SkinTexture(() -> "persona_cosmetic", atlas);
+            ManagedTexture result = new ManagedTexture(id, texture, regions);
+            texture.register(Minecraft.getInstance().getTextureManager(), id);
             return result;
         } catch (Exception e) {
+            if (texture != null) texture.close();
+            else if (atlas != null) atlas.close();
+            regions.forEach(region -> region.tinted.close());
             LOGGER.warn("Failed to register Persona texture variant {} #{}", cosmetic.displayName,
                 String.format("%06X", key.color), e);
             return null;
         }
     }
 
-    private static NativeImage read(byte[] data) throws Exception {
-        return NativeImage.read(new ByteArrayInputStream(data));
-    }
-
-    private static void tint(NativeImage source, NativeImage mask, NativeImage target,
-                             int baseColor, int selectedColor) {
-        int width = Math.min(source.getWidth(), target.getWidth());
-        int height = Math.min(source.getHeight(), target.getHeight());
-        float[] baseHsb = io.github.brandonitaly.bedrockskins.pack.persona.PersonaColors.hsv(baseColor);
-        float[] selectedHsb = io.github.brandonitaly.bedrockskins.pack.persona.PersonaColors.hsv(selectedColor);
-        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
-            int pixel = source.getPixel(x, y);
-            int amount = mask == null ? 0 : (mask.getPixel(x, y) >> 16) & 0xFF;
-            target.setPixel(x, y, io.github.brandonitaly.bedrockskins.pack.persona.PersonaColors.tint(pixel, amount, baseHsb, selectedHsb));
+    // Each color owns a separate variant, so the untinted pixels and mask need not survive registration.
+    private static NativeImage readTinted(byte[] data, byte[] maskData, int baseColor, int selectedColor) throws IOException {
+        NativeImage image = NativeImage.read(data);
+        if (maskData.length == 0) return image;
+        try (NativeImage mask = NativeImage.read(maskData)) {
+            int width = image.getWidth();
+            int height = image.getHeight();
+            if (mask.getWidth() != width || mask.getHeight() != height) return image;
+            float[] base = PersonaColors.hsv(baseColor);
+            float[] selected = PersonaColors.hsv(selectedColor);
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    int amount = (mask.getPixel(x, y) >> 16) & 0xFF;
+                    if (amount != 0) image.setPixel(x, y, PersonaColors.tint(image.getPixel(x, y), amount, base, selected));
+                }
+            }
+            return image;
+        } catch (IOException | RuntimeException e) {
+            image.close();
+            throw e;
         }
     }
 
@@ -163,55 +157,27 @@ final class PersonaTextureManager {
     private record VariantKey(String cosmeticId, int color) {}
 
     private record AnimatedRegion(int x, int y, int width, int frameHeight, int frameCount, int expression,
-                                  NativeImage source, NativeImage mask, NativeImage tinted) implements AutoCloseable {
-        private void applyTint(int baseColor, int selectedColor) {
-            tint(source, mask, tinted, baseColor, selectedColor);
-        }
-
-        @Override public void close() {
-            source.close();
-            if (mask != null) mask.close();
-            tinted.close();
-        }
-    }
+                                  NativeImage tinted) {}
 
     private static final class ManagedTexture {
         private final Identifier id;
         private final SkinTexture texture;
-        private final NativeImage base;
-        private final NativeImage mask;
-        private final int baseColor;
         private final List<AnimatedRegion> regions;
         private final int[] frames;
         private long lastTick = Long.MIN_VALUE;
         private final BlinkAnimation blink = new BlinkAnimation();
 
-        private ManagedTexture(Identifier id, SkinTexture texture, NativeImage base, NativeImage mask,
-                               int baseColor, List<AnimatedRegion> regions) {
+        private ManagedTexture(Identifier id, SkinTexture texture, List<AnimatedRegion> regions) {
             this.id = id;
             this.texture = texture;
-            this.base = base;
-            this.mask = mask;
-            this.baseColor = baseColor;
             this.regions = List.copyOf(regions);
             this.frames = new int[regions.size()];
             Arrays.fill(this.frames, -1);
         }
 
-        private void applyTint(int selectedColor) {
-            NativeImage target = texture.getPixels();
-            if (target == null) return;
-            tint(base, mask, target, baseColor, selectedColor);
-            for (AnimatedRegion region : regions) region.applyTint(baseColor, selectedColor);
-            Arrays.fill(frames, -1);
-            texture.upload();
-        }
-
         private void closeAndRelease() {
             SkinTexture.release(Minecraft.getInstance().getTextureManager(), id);
-            base.close();
-            if (mask != null) mask.close();
-            for (AnimatedRegion region : regions) region.close();
+            regions.forEach(region -> region.tinted.close());
         }
     }
 }

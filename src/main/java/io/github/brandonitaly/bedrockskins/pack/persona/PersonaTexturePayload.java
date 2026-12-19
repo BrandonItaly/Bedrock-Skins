@@ -99,8 +99,8 @@ public record PersonaTexturePayload(byte[] baseTexture, byte[] tintMask, int tin
     private static byte[] readBytes(DataInputStream input) throws IOException {
         int length = input.readInt();
         if (length < 0 || length > MAX_IMAGE_BYTES) throw new IOException("Invalid Persona texture data length " + length);
-        byte[] result = input.readNBytes(length);
-        if (result.length != length) throw new IOException("Truncated Persona texture data");
+        byte[] result = new byte[length];
+        input.readFully(result);
         return result;
     }
 
@@ -110,9 +110,9 @@ public record PersonaTexturePayload(byte[] baseTexture, byte[] tintMask, int tin
             this(atlasX, atlasY, width, frameHeight, frameCount, textureStrip, tintMaskStrip, 0);
         }
         public int frame(long tick) {
-            if (expression == 0) return (int) Math.floorMod(tick, frameCount);
+            if (expression == 0) return Math.floorMod(tick, frameCount);
             // Keep the neutral frame between blinks; Bedrock chooses its blink timing locally.
-            int phase = (int) Math.floorMod(tick, frameCount + 26);
+            int phase = Math.floorMod(tick, frameCount + 26);
             return phase < 26 ? 0 : phase - 26;
         }
         public AnimationRegion(int atlasX, int atlasY, int width, int frameHeight,
